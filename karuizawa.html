@@ -551,6 +551,9 @@
             <button onclick="switchTab('memo')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95 hover:text-slate-700" data-tab="memo">
                 <i class="fa-solid fa-note-sticky text-xl mb-1"></i><span class="text-[10px] font-bold">備忘</span>
             </button>
+            <button onclick="switchTab('expense')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95 hover:text-slate-700" data-tab="expense">
+                <i class="fa-solid fa-wallet text-xl mb-1"></i><span class="text-[10px] font-bold">記帳</span>
+            </button>
             <button onclick="switchTab('checklist')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95 hover:text-slate-700" data-tab="checklist">
                 <i class="fa-solid fa-suitcase-rolling text-xl mb-1"></i><span class="text-[10px] font-bold">準備</span>
             </button>
@@ -985,6 +988,8 @@
         let checklistData = safeLoadJSON('jp1216Checklist_v2', defaultChecklistData);
         let shoppingList = safeLoadJSON('jp1216ShoppingList', []);
         let shoppingCategories = safeLoadJSON('jp1216ShoppingCategories', defaultShoppingCategories);
+        let expenses = safeLoadJSON('jp1216Expenses', []);
+        let expenseRate = parseFloat(localStorage.getItem('jp1216ExpenseRate')) || 0.21; // ¥1 ≈ ? NT$
 
         let activeDay = 1; 
         let activeTab = null; 
@@ -1008,8 +1013,9 @@
         let db = null; let auth = null;
         let isItineraryReady = false; let isChecklistReady = false; 
         let isShoppingReady = false; let isShopCatReady = false;
-        let itineraryQueue = null; let checklistQueue = null; 
-        let shoppingQueue = null; let shopCatQueue = null;
+        let isExpenseReady = false;
+        let itineraryQueue = null; let checklistQueue = null;
+        let shoppingQueue = null; let shopCatQueue = null; let expenseQueue = null;
         let isAppInitialized = false;
 
         // === 冬季晴空飄雪特效 ===
@@ -1376,6 +1382,26 @@
                 shoppingCategories = safeLoadJSON('jp1216ShoppingCategories', defaultShoppingCategories);
                 if (activeTab === 'memo') renderMemo(document.getElementById('app-content'));
             });
+
+            // 花費記帳監聽
+            const expenseRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'expenses', 'shared');
+            onSnapshot(expenseRef, { includeMetadataChanges: true }, (docSnap) => {
+                if (docSnap.metadata.hasPendingWrites) return;
+                if (!isExpenseReady) isExpenseReady = true;
+                if (docSnap.exists()) {
+                    expenses = docSnap.data().data || [];
+                } else {
+                    expenses = [];
+                    setDoc(expenseRef, { data: [] }).catch(e => handleSnapError(e, "Expense Init"));
+                }
+                localStorage.setItem('jp1216Expenses', JSON.stringify(expenses));
+                if (activeTab === 'expense') renderExpense(document.getElementById('app-content'));
+                if (expenseQueue) { syncToCloud('expenses', '花費', expenseQueue); expenseQueue = null; }
+            }, (error) => {
+                handleSnapError(error, "Expense");
+                expenses = safeLoadJSON('jp1216Expenses', []);
+                if (activeTab === 'expense') renderExpense(document.getElementById('app-content'));
+            });
         }
 
         // === 自動將純文字裡的網址轉為超連結 ===
@@ -1547,10 +1573,14 @@
                 iconWrapper.innerHTML = ''; 
                 headerText.innerText = '備忘與清單'; 
                 renderMemo(content); 
-            } else if (tab === 'checklist') { 
-                iconWrapper.innerHTML = ''; 
-                headerText.innerText = '行前準備'; 
-                renderChecklist(content); 
+            } else if (tab === 'checklist') {
+                iconWrapper.innerHTML = '';
+                headerText.innerText = '行前準備';
+                renderChecklist(content);
+            } else if (tab === 'expense') {
+                iconWrapper.innerHTML = '';
+                headerText.innerText = '花費記帳';
+                renderExpense(content);
             }
         };
 
@@ -2043,6 +2073,7 @@
                 if (collectionName === 'checklist' && !isChecklistReady) { checklistQueue = dataObj; return; } 
                 if (collectionName === 'shopping' && !isShoppingReady) { shoppingQueue = dataObj; return; } 
                 if (collectionName === 'shopping_categories' && !isShopCatReady) { shopCatQueue = dataObj; return; }
+                if (collectionName === 'expenses' && !isExpenseReady) { expenseQueue = dataObj; return; }
                 
                 const syncIcon = document.getElementById('sync-icon'); 
                 if (syncIcon) syncIcon.className = 'fa-solid fa-cloud-arrow-up text-sky-500 text-xs ml-1 animate-pulse';
@@ -2412,6 +2443,189 @@
             }
         }
 
+        // ===== 花費記帳 / 分帳 =====
+        function expenseMembers() {
+            const list = (window.currentAllowedEmails && window.currentAllowedEmails.length)
+                ? window.currentAllowedEmails.slice()
+                : (auth?.currentUser?.email ? [auth.currentUser.email] : []);
+            return list;
+        }
+        function emailShort(e) { return (e || '').split('@')[0]; }
+        function expenseToTWD(e) { return e.currency === 'TWD' ? e.amount : e.amount * expenseRate; }
+
+        function computeExpenseBalances() {
+            const members = expenseMembers();
+            const net = {};
+            members.forEach(m => { net[m] = 0; });
+            expenses.forEach(e => {
+                const amt = expenseToTWD(e);
+                const parts = (e.participants && e.participants.length) ? e.participants : members;
+                if (!parts.length) return;
+                const share = amt / parts.length;
+                net[e.payer] = (net[e.payer] || 0) + amt;
+                parts.forEach(p => { net[p] = (net[p] || 0) - share; });
+            });
+            return net;
+        }
+        function settleExpenses(net) {
+            const debtors = [], creditors = [];
+            Object.keys(net).forEach(p => {
+                const v = net[p];
+                if (v < -0.5) debtors.push({ p, v: -v });
+                else if (v > 0.5) creditors.push({ p, v });
+            });
+            debtors.sort((a, b) => b.v - a.v);
+            creditors.sort((a, b) => b.v - a.v);
+            const res = [];
+            let i = 0, j = 0;
+            while (i < debtors.length && j < creditors.length) {
+                const pay = Math.min(debtors[i].v, creditors[j].v);
+                res.push({ from: debtors[i].p, to: creditors[j].p, amount: pay });
+                debtors[i].v -= pay; creditors[j].v -= pay;
+                if (debtors[i].v < 0.5) i++;
+                if (creditors[j].v < 0.5) j++;
+            }
+            return res;
+        }
+
+        window.setExpenseCurrency = function(cur) {
+            window.newExpenseCurrency = cur;
+            document.querySelectorAll('.exp-cur-btn').forEach(b => {
+                const on = b.dataset.cur === cur;
+                b.classList.toggle('bg-sky-500', on);
+                b.classList.toggle('text-white', on);
+                b.classList.toggle('text-slate-500', !on);
+            });
+        };
+
+        window.saveExpense = async function() {
+            const desc = (document.getElementById('exp-desc').value || '').trim();
+            const amount = parseFloat(document.getElementById('exp-amount').value);
+            const payer = document.getElementById('exp-payer').value;
+            if (!desc) { showToast('請輸入項目名稱'); return; }
+            if (!amount || amount <= 0) { showToast('請輸入正確金額'); return; }
+            const parts = Array.from(document.querySelectorAll('.exp-part:checked')).map(c => c.value);
+            if (!parts.length) { showToast('請至少選一位分攤者'); return; }
+            expenses.push({
+                id: Date.now(),
+                desc, amount,
+                currency: window.newExpenseCurrency || 'JPY',
+                payer, participants: parts,
+                ts: Date.now()
+            });
+            localStorage.setItem('jp1216Expenses', JSON.stringify(expenses));
+            if (activeTab === 'expense') renderExpense(document.getElementById('app-content'));
+            await syncToCloud('expenses', '花費', expenses);
+        };
+
+        window.deleteExpense = function(id) {
+            window.showConfirmModal('確定要刪除這筆花費嗎？', async () => {
+                expenses = expenses.filter(e => e.id !== id);
+                localStorage.setItem('jp1216Expenses', JSON.stringify(expenses));
+                if (activeTab === 'expense') renderExpense(document.getElementById('app-content'));
+                await syncToCloud('expenses', '花費', expenses);
+            });
+        };
+
+        window.updateExpenseRate = function(v) {
+            const r = parseFloat(v);
+            if (r > 0) { expenseRate = r; localStorage.setItem('jp1216ExpenseRate', String(r)); }
+            if (activeTab === 'expense') renderExpense(document.getElementById('app-content'));
+        };
+
+        function renderExpense(container) {
+            const members = expenseMembers();
+            const me = auth?.currentUser?.email || '';
+            const fmt = (n) => Math.round(n).toLocaleString('en-US');
+
+            let totalJPY = 0, totalTWD = 0;
+            expenses.forEach(e => { if (e.currency === 'TWD') totalTWD += e.amount; else totalJPY += e.amount; });
+            const grandTWD = totalTWD + totalJPY * expenseRate;
+
+            const settle = settleExpenses(computeExpenseBalances());
+
+            const payerOptions = members.map(m => `<option value="${m}" ${m === me ? 'selected' : ''}>${emailShort(m)}</option>`).join('');
+            const partChecks = members.map(m => `
+                <label class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs cursor-pointer">
+                    <input type="checkbox" class="exp-part" value="${m}" checked>
+                    <span class="text-slate-700">${emailShort(m)}</span>
+                </label>`).join('');
+
+            const settleHtml = settle.length ? settle.map(s => `
+                <div class="flex items-center justify-between bg-white p-2.5 rounded-lg border border-slate-200 text-sm">
+                    <span class="text-slate-700"><b>${emailShort(s.from)}</b> <i class="fa-solid fa-arrow-right text-slate-400 mx-1"></i> <b>${emailShort(s.to)}</b></span>
+                    <span class="font-bold text-rose-500">NT$ ${fmt(s.amount)}</span>
+                </div>`).join('') : `<div class="text-center text-slate-400 text-xs py-2">目前無人需要分攤 👍</div>`;
+
+            const listHtml = expenses.length ? expenses.slice().sort((a, b) => b.ts - a.ts).map(e => {
+                const cur = e.currency === 'TWD' ? 'NT$' : '¥';
+                const partStr = (e.participants && e.participants.length === members.length) ? '全員' : (e.participants || []).map(emailShort).join('、');
+                return `
+                <div class="content-card rounded-xl p-3.5 flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-sky-50 border border-sky-200 text-sky-500 flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-receipt text-sm"></i></div>
+                    <div class="flex-1 min-w-0">
+                        <div class="font-bold text-slate-800 text-sm truncate">${e.desc}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">${emailShort(e.payer)} 付・分攤：${partStr}</div>
+                    </div>
+                    <div class="text-right flex-shrink-0">
+                        <div class="font-bold text-slate-800 text-sm">${cur}${fmt(e.amount)}</div>
+                        <button onclick="deleteExpense(${e.id})" class="text-[11px] text-rose-400 hover:text-rose-600 mt-0.5"><i class="fa-regular fa-trash-can"></i> 刪除</button>
+                    </div>
+                </div>`;
+            }).join('') : `<div class="text-center text-slate-400 text-sm py-8"><i class="fa-solid fa-receipt text-2xl mb-2 block opacity-40"></i>還沒有任何花費，從下方新增吧！</div>`;
+
+            container.innerHTML = `
+                <div class="fade-in pb-10 space-y-5">
+                    <div class="content-card rounded-2xl p-5 relative z-10">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-3">
+                                <div class="bg-emerald-50 border border-emerald-200 text-emerald-600 w-10 h-10 flex items-center justify-center rounded-lg"><i class="fa-solid fa-coins"></i></div>
+                                <h3 class="font-bold text-lg text-slate-800">花費總覽</h3>
+                            </div>
+                            <div class="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                                <span class="text-[10px] text-slate-500">¥1=NT$</span>
+                                <input type="number" value="${expenseRate}" step="0.001" onchange="updateExpenseRate(this.value)" class="w-12 bg-transparent text-xs font-bold text-sky-600 text-right outline-none">
+                            </div>
+                        </div>
+                        <div class="bg-gradient-to-br from-sky-500 to-blue-600 text-white rounded-xl p-4 mb-3">
+                            <div class="text-[11px] text-white/80">總花費（折合台幣）</div>
+                            <div class="text-3xl font-bold tracking-tight">NT$ ${fmt(grandTWD)}</div>
+                            <div class="text-[11px] text-white/80 mt-1">¥${fmt(totalJPY)}${totalTWD ? ` ＋ NT$${fmt(totalTWD)}` : ''}</div>
+                        </div>
+                        <div class="text-xs font-bold text-slate-500 mb-2">💳 誰該付給誰</div>
+                        <div class="space-y-2">${settleHtml}</div>
+                    </div>
+
+                    <div class="content-card rounded-2xl p-5 relative z-10">
+                        <h3 class="font-bold text-slate-800 mb-3"><i class="fa-solid fa-plus text-sky-500 mr-1"></i> 新增花費</h3>
+                        <input id="exp-desc" type="text" placeholder="項目名稱（例：午餐、纜車券）" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-sky-400 mb-3">
+                        <div class="flex gap-2 mb-3">
+                            <input id="exp-amount" type="number" inputmode="decimal" placeholder="金額" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-sky-400">
+                            <div class="flex bg-slate-100 rounded-xl p-1 gap-1">
+                                <button type="button" data-cur="JPY" onclick="setExpenseCurrency('JPY')" class="exp-cur-btn px-3 rounded-lg text-xs font-bold bg-sky-500 text-white">JPY</button>
+                                <button type="button" data-cur="TWD" onclick="setExpenseCurrency('TWD')" class="exp-cur-btn px-3 rounded-lg text-xs font-bold text-slate-500">TWD</button>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="text-[11px] text-slate-500 font-bold block mb-1">付款人</label>
+                            <select id="exp-payer" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-sky-400">${payerOptions}</select>
+                        </div>
+                        <div class="mb-4">
+                            <label class="text-[11px] text-slate-500 font-bold block mb-1.5">分攤者（預設全員均分）</label>
+                            <div class="flex flex-wrap gap-2">${partChecks}</div>
+                        </div>
+                        <button onclick="saveExpense()" class="w-full bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 rounded-xl shadow-md shadow-sky-500/20 active:scale-[0.98] transition">新增這筆花費</button>
+                    </div>
+
+                    <div>
+                        <div class="text-xs font-bold text-slate-500 mb-2 px-1">花費明細（${expenses.length} 筆）</div>
+                        <div class="space-y-2.5">${listHtml}</div>
+                    </div>
+                </div>
+            `;
+            window.newExpenseCurrency = 'JPY';
+        }
+
         function renderTools(container) {
             const souvenirSection = `
                 <div class="content-card rounded-2xl p-5 mb-6 relative z-10">
@@ -2446,6 +2660,80 @@
             const weatherTabsHtml = WEATHER_LOCATIONS.map(l => `
                 <button onclick="toggleWeatherLocation('${l.id}')" id="tab-${l.id}" class="px-5 py-1.5 rounded-lg text-sm font-bold transition-all ${window.weatherActiveTab === l.id ? `bg-sky-500 text-white shadow-sm` : 'text-slate-500 hover:text-slate-800'}">${l.name}</button>
             `).join('');
+
+            const emergencySection = `
+                <div class="content-card rounded-2xl p-5 mb-6 relative z-10" style="border-color:#fecdd3">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="bg-rose-50 border border-rose-200 text-rose-600 w-10 h-10 flex items-center justify-center rounded-lg"><i class="fa-solid fa-kit-medical"></i></div>
+                        <h3 class="font-bold text-lg text-slate-800">安全・緊急聯絡</h3>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 mb-3">
+                        <a href="tel:110" class="flex flex-col items-center bg-rose-50 border border-rose-200 rounded-xl py-3 active:scale-95 transition-all"><span class="text-2xl font-bold text-rose-600">110</span><span class="text-[11px] text-slate-600 mt-1">警察</span></a>
+                        <a href="tel:119" class="flex flex-col items-center bg-rose-50 border border-rose-200 rounded-xl py-3 active:scale-95 transition-all"><span class="text-2xl font-bold text-rose-600">119</span><span class="text-[11px] text-slate-600 mt-1">火災・救護</span></a>
+                        <a href="tel:118" class="flex flex-col items-center bg-rose-50 border border-rose-200 rounded-xl py-3 active:scale-95 transition-all"><span class="text-2xl font-bold text-rose-600">118</span><span class="text-[11px] text-slate-600 mt-1">海上救難</span></a>
+                    </div>
+                    <div class="space-y-2">
+                        <a href="tel:+81332807811" class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200 active:scale-[0.99] transition-all">
+                            <div><div class="text-[11px] text-slate-500 font-bold mb-0.5">駐日台北代表處（總機）</div><span class="font-bold text-slate-800 text-sm font-mono">+81-3-3280-7811</span></div>
+                            <i class="fa-solid fa-phone text-rose-500"></i>
+                        </a>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <div class="text-[11px] text-slate-500 font-bold mb-0.5">外交部旅外國人急難救助專線</div>
+                            <span class="font-bold text-slate-800 text-sm font-mono">800-0885-0885</span>
+                            <div class="text-[11px] text-slate-400 mt-1">日本境內撥：001-010-800-0885-0885（KDDI）／國內專線 0800-085-095</div>
+                        </div>
+                        <button onclick="openSafeLink('https://www.roc-taiwan.org/jp/')" class="w-full bg-rose-500 hover:bg-rose-600 text-white py-2.5 rounded-xl text-sm font-bold shadow-md shadow-rose-500/20 transition-colors"><i class="fa-solid fa-up-right-from-square mr-1"></i> 查代表處最新急難電話</button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-3 leading-relaxed"><i class="fa-solid fa-circle-info mr-1"></i>急難電話各來源略有出入，撥打前請以官網為準；並建議把自己的信用卡掛失與旅遊保險 24H 電話也存進手機。</p>
+                </div>
+            `;
+
+            const practicalSection = `
+                <div class="content-card rounded-2xl p-5 mb-6 relative z-10">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="bg-teal-50 border border-teal-200 text-teal-600 w-10 h-10 flex items-center justify-center rounded-lg"><i class="fa-solid fa-circle-info"></i></div>
+                        <h3 class="font-bold text-lg text-slate-800">實用資訊</h3>
+                    </div>
+                    <div class="space-y-2.5 text-[13px] leading-relaxed">
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200"><b class="text-slate-800">🕐 時差</b>：日本比台灣快 1 小時（台灣 12:00＝日本 13:00）。</div>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200"><b class="text-slate-800">🔌 插座電壓</b>：100V、A 型兩孔扁腳，與台灣相同；一般 3C 可直接用，高功率電器請確認是否支援 100V。</div>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200"><b class="text-slate-800">🧾 退稅（免稅）</b>：同一免稅店當日滿 ¥5,000（未稅）可免 10% 消費稅；結帳出示護照，消耗品會密封包裝，離境前請勿拆封。</div>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200"><b class="text-slate-800">🚆 交通 IC 卡</b>：手機可加入 Suica（Apple 錢包／Google 錢包），搭車、超商、自販機嗶一下即付。</div>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200"><b class="text-slate-800">📶 網路</b>：出發前備好 eSIM 或上網卡；安裝 eSIM 後開「數據漫遊」、關閉本國門號數據，以免被收漫遊費。</div>
+                    </div>
+                </div>
+            `;
+
+            const flightStaySection = `
+                <div class="content-card rounded-2xl p-5 mb-6 relative z-10">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="bg-sky-50 border border-sky-200 text-sky-600 w-10 h-10 flex items-center justify-center rounded-lg"><i class="fa-solid fa-plane"></i></div>
+                        <h3 class="font-bold text-lg text-slate-800">航班・住宿</h3>
+                    </div>
+                    <div class="space-y-3 text-sm">
+                        <div class="bg-sky-50/70 p-3 rounded-xl border border-sky-100">
+                            <div class="flex items-center justify-between"><span class="font-bold text-slate-800"><i class="fa-solid fa-plane-departure text-sky-500 mr-1"></i>去程 長榮 BR190</span><span class="text-[11px] text-slate-500">12/16 (三)</span></div>
+                            <div class="text-slate-600 mt-1 text-[13px]">台北松山 TSA T1　16:30 → 東京羽田 HND T3　20:20</div>
+                        </div>
+                        <div class="bg-sky-50/70 p-3 rounded-xl border border-sky-100">
+                            <div class="flex items-center justify-between"><span class="font-bold text-slate-800"><i class="fa-solid fa-plane-arrival text-sky-500 mr-1"></i>回程 星宇 JX801</span><span class="text-[11px] text-slate-500">12/23 (三)</span></div>
+                            <div class="text-slate-600 mt-1 text-[13px]">東京成田 NRT　13:45 → 台北桃園 TPE　16:50 ・A350-1000</div>
+                        </div>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <div class="font-bold text-slate-800 mb-1.5"><i class="fa-solid fa-bed text-amber-500 mr-1"></i>住宿一覽</div>
+                            <ul class="text-slate-600 space-y-1 text-[13px] list-disc pl-5">
+                                <li>12/16　東京（機場周邊／市區）</li>
+                                <li>12/17–12/21　輕井澤（王子大飯店／BEB5 等）</li>
+                                <li>12/22　東京（KidZania 行程）</li>
+                            </ul>
+                            <div class="flex items-center justify-between bg-white mt-2 p-2.5 rounded-lg border border-slate-200">
+                                <span class="text-[12px] text-slate-500">輕井澤王子大飯店 電話</span>
+                                <button onclick="copyText('0267-42-1111', '飯店電話')" class="text-sky-600 font-bold text-[13px]">0267-42-1111 <i class="fa-regular fa-copy ml-1"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
             
             container.innerHTML = `
                 <div class="fade-in pb-10">
@@ -2515,6 +2803,10 @@
                         </div>
                     </div>
                     
+                    ${emergencySection}
+                    ${practicalSection}
+                    ${flightStaySection}
+
                     <div class="mb-6 relative z-10">
                         <h3 class="font-bold text-slate-800 mb-4 px-1 text-lg"><i class="fa-solid fa-comment-dots text-sky-500 mr-2"></i>旅遊日文</h3>
                         <div class="space-y-3">${langList}</div>

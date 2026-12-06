@@ -4,29 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 
-    <!-- PWA 設定 (iOS) -->
+    <!-- PWA 設定（可安裝網頁 App） -->
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="輕井澤滑雪行">
     <meta name="theme-color" content="#bae6fd">
 
-    <!-- 動態生成 Android PWA Manifest -->
-    <link rel="icon" type="image/jpeg" href="/icon.jpg">
-    <link rel="apple-touch-icon" href="/icon.jpg">
-    <link rel="manifest" id="pwa-manifest">
+    <link rel="icon" type="image/jpeg" href="/karuizawa.jpg">
+    <link rel="apple-touch-icon" href="/karuizawa.jpg">
+    <link rel="manifest" href="/manifest.webmanifest">
     <script>
-        const manifestJSON = {
-            "name": "輕井澤滑雪冬日行",
-            "short_name": "輕井澤滑雪行",
-            "start_url": ".",
-            "display": "standalone",
-            "background_color": "#e0f2fe",
-            "theme_color": "#bae6fd",
-            "icons": [
-                { "src": "icon.jpg", "sizes": "192x192", "type": "image/jpeg" },
-                { "src": "icon.jpg", "sizes": "512x512", "type": "image/jpeg" }
-            ]
-        };
-        document.getElementById('pwa-manifest').href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestJSON));
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/sw.js').catch(function () {});
+            });
+        }
     </script>
 
     <title>輕井澤滑雪冬日行 12/16-12/23</title>
@@ -1018,28 +1011,6 @@
         let itineraryQueue = null; let checklistQueue = null; 
         let shoppingQueue = null; let shopCatQueue = null;
         let isAppInitialized = false;
-        let currentUserIsOwner = false;
-
-        // === 個人化資料：這些區塊每個帳號各自一份，擁有者(第一位登入者)的那份即為「預設」 ===
-        const PERSONAL_SECTIONS = ['itinerary', 'checklist', 'shopping', 'shopping_categories'];
-        function sectionDocId(section) {
-            if (PERSONAL_SECTIONS.includes(section) && !currentUserIsOwner && auth?.currentUser) {
-                return 'u_' + auth.currentUser.uid;
-            }
-            return 'shared';
-        }
-        function sectionRef(section) {
-            return doc(db, FIRESTORE_TRIP_DOC, 'data', section, sectionDocId(section));
-        }
-        // 非擁有者第一次進入某區塊時，從擁有者的預設(shared)複製一份當起點
-        async function seedFromDefault(section, fallback) {
-            if (currentUserIsOwner) return fallback;
-            try {
-                const s = await getDoc(doc(db, FIRESTORE_TRIP_DOC, 'data', section, 'shared'));
-                if (s.exists() && s.data().data !== undefined) return s.data().data;
-            } catch (e) { console.error('讀取預設失敗', section, e); }
-            return fallback;
-        }
 
         // === 冬季晴空飄雪特效 ===
         function createSnow() {
@@ -1184,18 +1155,11 @@
                 const snap = await getDoc(settingsRef);
 
                 if (!snap.exists()) {
-                    await setDoc(settingsRef, { allowedEmails: [user.email], ownerEmail: user.email });
-                    currentUserIsOwner = true;
+                    await setDoc(settingsRef, { allowedEmails: [user.email] });
                     grantAccess();
                 } else {
-                    const data = snap.data();
-                    const allowed = data.allowedEmails || [];
-                    const ownerEmail = data.ownerEmail || allowed[0] || null;
-                    currentUserIsOwner = (ownerEmail === user.email);
+                    const allowed = snap.data().allowedEmails || [];
                     if (allowed.includes(user.email)) {
-                        if (!data.ownerEmail && currentUserIsOwner) {
-                            setDoc(settingsRef, { ownerEmail: user.email }, { merge: true }).catch(() => {});
-                        }
                         grantAccess();
                     } else {
                         showToast("此帳號未獲邀請，無法進入！");
@@ -1330,15 +1294,15 @@
             }, (err) => console.error("名單監聽失敗", err));
 
             // 行程監聽
-            const docRef = sectionRef('itinerary');
-            onSnapshot(docRef, { includeMetadataChanges: true }, async (docSnap) => {
+            const docRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'itinerary', 'shared');
+            onSnapshot(docRef, { includeMetadataChanges: true }, (docSnap) => {
                 if (docSnap.metadata.hasPendingWrites) return;
                 if (!isItineraryReady) isItineraryReady = true;
                 if (docSnap.exists()) {
-                    itinerary = docSnap.data().data;
-                } else {
-                    itinerary = await seedFromDefault('itinerary', defaultItinerary);
-                    setDoc(docRef, { data: itinerary }).catch(e => handleSnapError(e, "Itinerary Init"));
+                    itinerary = docSnap.data().data; 
+                } else { 
+                    itinerary = defaultItinerary;
+                    setDoc(docRef, { data: defaultItinerary }).catch(e => handleSnapError(e, "Itinerary Init")); 
                 }
                 localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary));
                 const syncIcon = document.getElementById('sync-icon'); 
@@ -1353,15 +1317,15 @@
             });
 
             // 準備清單監聽
-            const checklistRef = sectionRef('checklist');
-            onSnapshot(checklistRef, { includeMetadataChanges: true }, async (docSnap) => {
+            const checklistRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'checklist', 'shared');
+            onSnapshot(checklistRef, { includeMetadataChanges: true }, (docSnap) => {
                 if (docSnap.metadata.hasPendingWrites) return;
                 if (!isChecklistReady) isChecklistReady = true;
                 if (docSnap.exists()) {
-                    checklistData = docSnap.data().data;
-                } else {
-                    checklistData = await seedFromDefault('checklist', defaultChecklistData);
-                    setDoc(checklistRef, { data: checklistData }).catch(e => handleSnapError(e, "Checklist Init"));
+                    checklistData = docSnap.data().data; 
+                } else { 
+                    checklistData = defaultChecklistData;
+                    setDoc(checklistRef, { data: defaultChecklistData }).catch(e => handleSnapError(e, "Checklist Init")); 
                 }
                 localStorage.setItem('jp1216Checklist_v2', JSON.stringify(checklistData));
                 if (activeTab === 'checklist') renderChecklist(document.getElementById('app-content'));
@@ -1373,15 +1337,15 @@
             });
 
             // 購物清單監聽
-            const shoppingRef = sectionRef('shopping');
-            onSnapshot(shoppingRef, { includeMetadataChanges: true }, async (docSnap) => {
+            const shoppingRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'shopping', 'shared');
+            onSnapshot(shoppingRef, { includeMetadataChanges: true }, (docSnap) => {
                 if (docSnap.metadata.hasPendingWrites) return;
                 if (!isShoppingReady) isShoppingReady = true;
                 if (docSnap.exists()) {
-                    shoppingList = docSnap.data().data || [];
-                } else {
-                    shoppingList = await seedFromDefault('shopping', []);
-                    setDoc(shoppingRef, { data: shoppingList }).catch(e => handleSnapError(e, "Shopping Init"));
+                    shoppingList = docSnap.data().data || []; 
+                } else { 
+                    shoppingList = [];
+                    setDoc(shoppingRef, { data: [] }).catch(e => handleSnapError(e, "Shopping Init")); 
                 }
                 localStorage.setItem('jp1216ShoppingList', JSON.stringify(shoppingList));
                 if (activeTab === 'memo') renderMemo(document.getElementById('app-content'));
@@ -1393,15 +1357,15 @@
             });
 
             // 購物分類監聽
-            const shopCatRef = sectionRef('shopping_categories');
-            onSnapshot(shopCatRef, { includeMetadataChanges: true }, async (docSnap) => {
+            const shopCatRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'shopping_categories', 'shared');
+            onSnapshot(shopCatRef, { includeMetadataChanges: true }, (docSnap) => {
                 if (docSnap.metadata.hasPendingWrites) return;
                 if (!isShopCatReady) isShopCatReady = true;
                 if (docSnap.exists()) {
-                    shoppingCategories = docSnap.data().data || defaultShoppingCategories;
-                } else {
-                    shoppingCategories = await seedFromDefault('shopping_categories', defaultShoppingCategories);
-                    setDoc(shopCatRef, { data: shoppingCategories }).catch(e => handleSnapError(e, "ShopCat Init"));
+                    shoppingCategories = docSnap.data().data || defaultShoppingCategories; 
+                } else { 
+                    shoppingCategories = defaultShoppingCategories;
+                    setDoc(shopCatRef, { data: defaultShoppingCategories }).catch(e => handleSnapError(e, "ShopCat Init")); 
                 }
                 localStorage.setItem('jp1216ShoppingCategories', JSON.stringify(shoppingCategories));
                 if (activeTab === 'memo') renderMemo(document.getElementById('app-content'));
@@ -2083,7 +2047,7 @@
                 const syncIcon = document.getElementById('sync-icon'); 
                 if (syncIcon) syncIcon.className = 'fa-solid fa-cloud-arrow-up text-sky-500 text-xs ml-1 animate-pulse';
                 try { 
-                    await setDoc(sectionRef(collectionName), { data: dataObj });
+                    await setDoc(doc(db, FIRESTORE_TRIP_DOC, 'data', collectionName, 'shared'), { data: dataObj }); 
                     showToast(`已儲存`); 
                     if (syncIcon) syncIcon.className = 'fa-solid fa-cloud text-sky-500 text-xs ml-1'; 
                 } catch (e) { 

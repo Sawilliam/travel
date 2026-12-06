@@ -2697,43 +2697,19 @@
                     <div class="space-y-2.5 text-[13px] leading-relaxed">
                         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200"><b class="text-slate-800">🕐 時差</b>：日本比台灣快 1 小時（台灣 12:00＝日本 13:00）。</div>
                         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200"><b class="text-slate-800">🔌 插座電壓</b>：100V、A 型兩孔扁腳，與台灣相同；一般 3C 可直接用，高功率電器請確認是否支援 100V。</div>
-                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200"><b class="text-slate-800">🧾 退稅（免稅）</b>：同一免稅店當日滿 ¥5,000（未稅）可免 10% 消費稅；結帳出示護照，消耗品會密封包裝，離境前請勿拆封。</div>
-                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200"><b class="text-slate-800">🚆 交通 IC 卡</b>：手機可加入 Suica（Apple 錢包／Google 錢包），搭車、超商、自販機嗶一下即付。</div>
-                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200"><b class="text-slate-800">📶 網路</b>：出發前備好 eSIM 或上網卡；安裝 eSIM 後開「數據漫遊」、關閉本國門號數據，以免被收漫遊費。</div>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <b class="text-slate-800">🧾 退稅（2026/11 新制・出境退稅）</b>
+                            <ul class="mt-1.5 space-y-1 text-slate-600 list-disc pl-5 text-[12.5px]">
+                                <li>免稅店先付「<b>含稅價</b>」，出境時在機場<b>海關確認</b>後，再退還消費稅（10%）。</li>
+                                <li>新制<b>取消</b>「一般物品／消耗品」區分，也<b>取消密封包裝</b>規定。</li>
+                                <li>同店當日滿 <b>¥5,000</b> 可退；需帶<b>護照</b>，購買後 <b>90 天內出境</b>才適用。</li>
+                                <li>退款方式：信用卡／銀行匯款／APP／機場現金等；請在機場<b>預留辦理時間</b>。</li>
+                            </ul>
+                        </div>
                     </div>
                 </div>
             `;
 
-            const flightStaySection = `
-                <div class="content-card rounded-2xl p-5 mb-6 relative z-10">
-                    <div class="flex items-center gap-3 mb-4">
-                        <div class="bg-sky-50 border border-sky-200 text-sky-600 w-10 h-10 flex items-center justify-center rounded-lg"><i class="fa-solid fa-plane"></i></div>
-                        <h3 class="font-bold text-lg text-slate-800">航班・住宿</h3>
-                    </div>
-                    <div class="space-y-3 text-sm">
-                        <div class="bg-sky-50/70 p-3 rounded-xl border border-sky-100">
-                            <div class="flex items-center justify-between"><span class="font-bold text-slate-800"><i class="fa-solid fa-plane-departure text-sky-500 mr-1"></i>去程 長榮 BR190</span><span class="text-[11px] text-slate-500">12/16 (三)</span></div>
-                            <div class="text-slate-600 mt-1 text-[13px]">台北松山 TSA T1　16:30 → 東京羽田 HND T3　20:20</div>
-                        </div>
-                        <div class="bg-sky-50/70 p-3 rounded-xl border border-sky-100">
-                            <div class="flex items-center justify-between"><span class="font-bold text-slate-800"><i class="fa-solid fa-plane-arrival text-sky-500 mr-1"></i>回程 星宇 JX801</span><span class="text-[11px] text-slate-500">12/23 (三)</span></div>
-                            <div class="text-slate-600 mt-1 text-[13px]">東京成田 NRT　13:45 → 台北桃園 TPE　16:50 ・A350-1000</div>
-                        </div>
-                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                            <div class="font-bold text-slate-800 mb-1.5"><i class="fa-solid fa-bed text-amber-500 mr-1"></i>住宿一覽</div>
-                            <ul class="text-slate-600 space-y-1 text-[13px] list-disc pl-5">
-                                <li>12/16　東京（機場周邊／市區）</li>
-                                <li>12/17–12/21　輕井澤（王子大飯店／BEB5 等）</li>
-                                <li>12/22　東京（KidZania 行程）</li>
-                            </ul>
-                            <div class="flex items-center justify-between bg-white mt-2 p-2.5 rounded-lg border border-slate-200">
-                                <span class="text-[12px] text-slate-500">輕井澤王子大飯店 電話</span>
-                                <button onclick="copyText('0267-42-1111', '飯店電話')" class="text-sky-600 font-bold text-[13px]">0267-42-1111 <i class="fa-regular fa-copy ml-1"></i></button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
             
             container.innerHTML = `
                 <div class="fade-in pb-10">
@@ -2805,7 +2781,6 @@
                     
                     ${emergencySection}
                     ${practicalSection}
-                    ${flightStaySection}
 
                     <div class="mb-6 relative z-10">
                         <h3 class="font-bold text-slate-800 mb-4 px-1 text-lg"><i class="fa-solid fa-comment-dots text-sky-500 mr-2"></i>旅遊日文</h3>

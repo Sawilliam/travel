@@ -2346,7 +2346,7 @@
                 const activeClass = isActive 
                     ? 'bg-sky-500 text-white shadow-md shadow-sky-500/25 border-transparent' 
                     : 'bg-white/85 text-slate-600 border-sky-100 hover:bg-white hover:text-sky-600 backdrop-blur-md shadow-sm'; 
-                nav += `<button onclick="changeDay(${d.day})" class="snap-start flex-shrink-0 px-5 py-2 rounded-full text-sm font-bold transition-all border whitespace-nowrap ${activeClass}">Day ${d.day}</button>`; 
+                nav += `<button onclick="changeDay(${d.day})" class="snap-start flex-shrink-0 px-5 py-2 rounded-full text-sm font-bold transition-all border whitespace-nowrap ${activeClass}">${d.date}</button>`;
             });
             
             nav += `<button onclick="openAddDayModal()" class="snap-start flex-shrink-0 px-4 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap bg-white/75 text-sky-600 border border-dashed border-sky-300 hover:bg-white active:scale-95 flex items-center gap-1.5"><i class="fa-solid fa-plus text-xs"></i> 新增天</button><div class="w-1 flex-shrink-0"></div></div>`;
@@ -2369,7 +2369,7 @@
                                     <button onclick="openDayEditModal(${data.day})" class="text-slate-400 hover:text-sky-500 transition-colors p-1 flex-shrink-0 text-base"><i class="fa-solid fa-pen"></i></button>
                                 </h2>
                                 <p class="text-sm text-sky-700 font-bold mt-2 bg-sky-50 border border-sky-200 inline-block px-3 py-1 rounded-md">
-                                    <i class="fa-regular fa-calendar mr-1 text-sky-500"></i> ${data.date}
+                                    <i class="fa-regular fa-calendar mr-1 text-sky-500"></i> Day ${data.day}
                                 </p>
                             </div>
                             <button onclick="openAddModal(${data.day})" class="w-10 h-10 rounded-full bg-sky-500 text-white shadow-md shadow-sky-500/25 flex items-center justify-center active:scale-95 transition-all flex-shrink-0 hover:bg-sky-600"><i class="fa-solid fa-plus"></i></button>

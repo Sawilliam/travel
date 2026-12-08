@@ -850,6 +850,62 @@
             }
         ];
 
+        // === 景點間交通段（依日期插入；雲端行程只自動補一次，之後刪改不會被加回） ===
+        const TRANSPORT_VERSION = 1;
+        const TRANSPORT_LEGS = [
+            { date: "12/16", ev: { tid: "t1a", time: "20:50", title: "羽田 → 東京飯店（計程車 約 30–40 分）", type: "transport", icon: "fa-car",
+                desc: "入境出關後，帶小孩＋行李建議直接在 T3 出口排計程車進市區（約 30–40 分）；或搭京急線／東京單軌電車再轉乘。" } },
+            { date: "12/17", ev: { tid: "t2a", time: "09:45", title: "飯店 → 東京站（地鐵／計程車 約 15–20 分）", type: "transport", icon: "fa-car",
+                desc: "預留時間在東京站買鐵路便當。北陸新幹線在東京站 20–23 號月台。" } },
+            { date: "12/17", ev: { tid: "t2b", time: "11:40", title: "輕井澤站 → 王子大飯店（免費接駁巴士 約 5–10 分）", type: "transport", icon: "fa-bus",
+                desc: "從輕井澤站南口出站，搭王子飯店免費接駁巴士到飯店寄放行李。王子 Outlet 就在南口旁，步行即達。", map: "軽井沢駅 南口" } },
+            { date: "12/17", ev: { tid: "t2c", time: "16:45", title: "雪場 → 王子 Outlet（步行／接駁 約 5–10 分）", type: "transport", icon: "fa-person-walking",
+                desc: "雪場、飯店與 Outlet 都在同一區，可步行或搭飯店接駁巴士。" } },
+            { date: "12/17", ev: { tid: "t2d", time: "19:00", title: "→ 輕井澤高原教會（計程車 約 15 分）", type: "transport", icon: "fa-car",
+                desc: "高原教會在星野區，晚上請飯店櫃台叫計程車。冬季夜間車少，回程記得先預約或請教會附近叫車。", map: "軽井沢高原教会" } },
+            { date: "12/18", ev: { tid: "t3a", time: "09:10", title: "飯店 → 雪場（步行／接駁 約 5 分）", type: "transport", icon: "fa-person-walking",
+                desc: "王子飯店到滑雪場步行或搭館內接駁即可。" } },
+            { date: "12/18", ev: { tid: "t3b", time: "19:00", title: "→ 輕井澤高原教會（計程車 約 15 分）", type: "transport", icon: "fa-car",
+                desc: "若今晚去教會，請飯店櫃台叫計程車，回程記得先預約。", map: "軽井沢高原教会" } },
+            { date: "12/19", ev: { tid: "t4a", time: "15:00", title: "王子 → BEB5 輕井澤（計程車 約 15–20 分）", type: "transport", icon: "fa-car",
+                desc: "帶著行李，建議請王子櫃台叫計程車直接到星野區。BEB5 15:00 可 Check-in。", map: "星野リゾート BEB5軽井沢" } },
+            { date: "12/19", ev: { tid: "t4b", time: "17:15", title: "BEB5 → 蜻蜓之湯（步行 約 5 分）", type: "transport", icon: "fa-person-walking",
+                desc: "BEB5 位於星野區入口，溫泉與榆樹街都在步行範圍。", map: "星野温泉 トンボの湯" } },
+            { date: "12/19", ev: { tid: "t4c", time: "18:45", title: "蜻蜓之湯 → 榆樹街（步行 約 5 分）", type: "transport", icon: "fa-person-walking",
+                desc: "泡完湯沿星野區步道走到榆樹街，晚上路面可能結冰，注意腳下。", map: "ハルニレテラス" } },
+            { date: "12/20", ev: { tid: "t5a", time: "09:10", title: "BEB5 → 輕井澤 Garden Farm（計程車 約 20 分）", type: "transport", icon: "fa-car",
+                desc: "草莓園在發地地區，大眾運輸不便，請 BEB5 櫃台預約計程車。⚠️ 冬季營業 10:00–15:00、週二公休。採完請園方幫忙叫車，或先跟司機約好回程時間。", map: "軽井沢ガーデンファーム" } },
+            { date: "12/20", ev: { tid: "t5b", time: "12:00", title: "草莓園 → 午餐 → 白絲瀑布（計程車 約 30–40 分）", type: "transport", icon: "fa-car",
+                desc: "草莓園在南邊、白絲瀑布在北邊山區，可先到中輕井澤或榆樹街吃午餐再出發（白糸ハイランドウェイ為收費道路）。", map: "白糸の滝 軽井沢" } },
+            { date: "12/20", ev: { tid: "t5c", time: "15:30", title: "白絲瀑布 → 舊輕井澤（計程車／巴士 約 25 分）", type: "transport", icon: "fa-bus",
+                desc: "可搭草輕交通／西武巴士往輕井澤站方向（冬季班次少，出發前先查時刻表），或請瀑布附近叫計程車。", map: "旧軽井沢銀座通り" } },
+            { date: "12/20", ev: { tid: "t5d", time: "18:00", title: "→ 回 BEB5（計程車 約 15 分）", type: "transport", icon: "fa-car",
+                desc: "從舊輕井澤或輕井澤站北口搭計程車回星野區。", map: "星野リゾート BEB5軽井沢" } },
+            { date: "12/21", ev: { tid: "t6a", time: "09:20", title: "BEB5 → 蜻蜓之湯（步行 約 5 分）", type: "transport", icon: "fa-person-walking",
+                desc: "BEB5 退房時間 11:00，可先退房寄放行李再去泡湯。", map: "星野温泉 トンボの湯" } },
+            { date: "12/21", ev: { tid: "t6b", time: "11:15", title: "星野 → 舊輕井澤（計程車 約 15 分）", type: "transport", icon: "fa-car",
+                desc: "計程車最方便，也可搭町內循環巴士。", map: "旧軽井沢銀座通り" } },
+            { date: "12/21", ev: { tid: "t6c", time: "14:15", title: "取行李 → 輕井澤站（計程車 約 15 分）", type: "transport", icon: "fa-car",
+                desc: "回 BEB5 取寄放的行李，再搭計程車到輕井澤站。提早到可在站內補買伴手禮與便當。", map: "軽井沢駅" } },
+            { date: "12/22", ev: { tid: "t7a", time: "07:50", title: "飯店 → 豐洲（地鐵有樂町線 約 20–30 分）", type: "transport", icon: "fa-train",
+                desc: "搭東京 Metro 有樂町線到「豐洲站」，出站步行約 3–5 分到 LaLaport；也可搭百合海鷗號到「新豐洲站」。帶小孩趕時間可直接搭計程車。", map: "豊洲駅" } },
+            { date: "12/22", ev: { tid: "t7b", time: "19:00", title: "豐洲 → 飯店（地鐵／計程車 約 20–30 分）", type: "transport", icon: "fa-train",
+                desc: "從豐洲站搭有樂町線回飯店，購物戰利品多的話建議直接搭計程車。" } }
+        ];
+        function applyTransportLegs(itin) {
+            if (!Array.isArray(itin) || itin.length === 0) return false;
+            if (itin.some(d => (d._tv || 0) >= TRANSPORT_VERSION)) return false;
+            TRANSPORT_LEGS.forEach(({ date, ev }) => {
+                const d = itin.find(x => typeof x.date === 'string' && x.date.startsWith(date));
+                if (!d || !Array.isArray(d.events) || d.events.some(e => e.tid === ev.tid)) return;
+                const idx = d.events.findIndex(e => (e.time || '') > ev.time);
+                if (idx === -1) d.events.push({ ...ev }); else d.events.splice(idx, 0, { ...ev });
+            });
+            itin.forEach(d => { d._tv = TRANSPORT_VERSION; });
+            return true;
+        }
+        applyTransportLegs(defaultItinerary);
+
         const defaultChecklistData = {
             "pre_trip": {
                 title: "📅 行前準備＆預約",
@@ -925,7 +981,15 @@
             { name: "NewYork Perfect Cheese", desc: "【東京車站】人氣排隊起司奶油脆餅。", icon: "fa-cheese" },
             { name: "Press Butter Sand", desc: "【東京車站】焦糖奶油夾心餅乾，送禮體面。", icon: "fa-cookie-bite" },
             { name: "東京バナナ", desc: "【東京/機場】經典不敗，常有限定口味。", icon: "fa-gift" },
-            { name: "ROYCE' 生巧克力", desc: "【成田機場】免稅店必買，記得加購保冷袋。", icon: "fa-cube" }
+            { name: "ROYCE' 生巧克力", desc: "【成田機場】免稅店必買，記得加購保冷袋。", icon: "fa-cube" },
+            { name: "輕井澤法國麵包脆餅", desc: "【輕井澤】軽井沢ラスク，飯店與店員最常推薦的定番。", icon: "fa-cookie-bite" },
+            { name: "Parfait Butter Sand", desc: "【輕井澤】Butter Sand Lab 聖代造型奶油夾心餅，近年人氣王。", icon: "fa-cookie" },
+            { name: "淺野屋 ザククロネ", desc: "【舊輕井澤】卡士達可頌，只有舊道本店等少數門市買得到。", icon: "fa-bread-slice" },
+            { name: "草莓爆米花", desc: "【Garden Farm】採草莓同一家農園出品，常溫好帶。", icon: "fa-seedling" },
+            { name: "中山果醬", desc: "【舊輕井澤】與澤屋齊名的老字號果醬，可以兩家比較口味。", icon: "fa-jar" },
+            { name: "輕井澤啤酒", desc: "【輕井澤】THE 軽井沢ビール，大人限定的在地精釀。", icon: "fa-beer-mug-empty" },
+            { name: "ねんりん家 年輪蛋糕", desc: "【東京車站】外酥內軟的年輪蛋糕，送禮體面。", icon: "fa-cake-candles" },
+            { name: "砂糖奶油樹", desc: "【東京車站】シュガーバターの木，平價好分送。", icon: "fa-gift" }
         ];
 
         const TYPE_OPTIONS = [
@@ -951,7 +1015,7 @@
         const ICON_OPTIONS = [
             'fa-person-skiing', 'fa-mountain', 'fa-snowflake', 'fa-location-dot', 'fa-star', 'fa-tree',
             'fa-spa', 'fa-camera', 'fa-moon', 'fa-water', 'fa-utensils', 'fa-bowl-food',
-            'fa-mug-hot', 'fa-cookie-bite', 'fa-train', 'fa-car', 'fa-plane-departure', 'fa-plane-arrival',
+            'fa-mug-hot', 'fa-cookie-bite', 'fa-train', 'fa-car', 'fa-bus', 'fa-person-walking', 'fa-plane-departure', 'fa-plane-arrival',
             'fa-bag-shopping', 'fa-store', 'fa-cart-shopping', 'fa-bed', 'fa-gift', 'fa-ticket'
         ];
 
@@ -1305,8 +1369,11 @@
                 if (docSnap.metadata.hasPendingWrites) return;
                 if (!isItineraryReady) isItineraryReady = true;
                 if (docSnap.exists()) {
-                    itinerary = docSnap.data().data; 
-                } else { 
+                    itinerary = docSnap.data().data;
+                    if (applyTransportLegs(itinerary)) {
+                        setDoc(docRef, { data: itinerary }).catch(e => handleSnapError(e, "Itinerary Transport"));
+                    }
+                } else {
                     itinerary = defaultItinerary;
                     setDoc(docRef, { data: defaultItinerary }).catch(e => handleSnapError(e, "Itinerary Init")); 
                 }

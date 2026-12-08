@@ -851,7 +851,7 @@
         ];
 
         // === 景點間交通段（依日期插入；雲端行程只自動補一次，之後刪改不會被加回） ===
-        const TRANSPORT_VERSION = 5;
+        const TRANSPORT_VERSION = 6;
         const TRANSPORT_LEGS = [
             { date: "12/16", ev: { tid: "t1a", time: "21:00", title: "羽田 T3 → 機場飯店（步行 約 5–10 分）", type: "transport", icon: "fa-person-walking",
                 desc: "20:20 落地，帶小孩入境＋領行李抓約 40 分。飯店就在機場內，直接步行過去 Check-in，不用再轉車。" } },
@@ -973,6 +973,34 @@
                     } else if ((e.title || '').includes('JX801')) {
                         e.desc = e.desc.replace('東京成田 (NRT) 起飛', '東京成田 (NRT T2) 起飛');
                         e.map = '成田空港 第2ターミナル';
+                    }
+                });
+            }
+            if (v < 6) {
+                // 新幹線標上預計班次與備案班次
+                const d17 = findDay('12/17'), d21 = findDay('12/21');
+                if (d17) (d17.events || []).forEach(e => {
+                    if (e.type === 'transport' && (e.title || '').includes('北陸新幹線') && !(e.title || '').includes('はくたか')) {
+                        e.time = '10:33';
+                        e.title = '東京 → 輕井澤｜はくたか 559 號（10:33 → 11:36）';
+                        e.desc = '🚄 <b>預計搭：はくたか 559 號（往金澤）</b><br>東京 10:33 發 → 輕井澤 11:36 到（約 1 小時）<br><br>'
+                            + '⏪ 提早到：あさま 607 號 09:44 → 11:02<br>'
+                            + '⏩ 趕不上：あさま 609 號 11:04 → 12:15<br><br>'
+                            + '💡 12 月建議先在 JR 東日本「えきねっと」劃指定席。東京站北陸新幹線在 20–23 號月台，到站後先買鐵路便當。<br>'
+                            + '⚠️ 時刻為 2026/12 查詢結果，出發前再確認一次。';
+                        e.map = '東京駅';
+                    }
+                });
+                if (d21) (d21.events || []).forEach(e => {
+                    if (e.type === 'transport' && (e.title || '').includes('北陸新幹線') && !(e.title || '').includes('あさま')) {
+                        e.time = '15:00';
+                        e.title = '輕井澤 → 上野｜あさま 620 號（15:00 → 上野 約 16:06）';
+                        e.desc = '🚄 <b>預計搭：あさま 620 號（往東京）</b><br>輕井澤 15:00 發 → 上野 約 16:06 到（東京 16:12）<br>在「上野站」下車，不用坐到東京站，步行到上野飯店辦理入住。<br><br>'
+                            + '⏪ 提早：あさま 618 號 13:57 →（東京 15:12）<br>'
+                            + '⏩ 趕不上：あさま 644 號 15:35 →（東京 16:40，可能為臨時班次）、あさま 622 號 15:56 →（東京 17:12）<br><br>'
+                            + '💡 建議先在「えきねっと」劃指定席。上野到站時間約為東京到站前 6 分鐘。<br>'
+                            + '⚠️ 時刻為 2026/12 查詢結果，出發前再確認一次。';
+                        e.map = '軽井沢駅';
                     }
                 });
             }
@@ -1563,6 +1591,9 @@
                     let needWrite = applyTransportLegs(itinerary);
                     itinVersions = snap.versions || null;
                     activeItinVersion = snap.activeVersion || null;
+                    if (itinVersions) Object.values(itinVersions).forEach(ver => {
+                        if (ver && Array.isArray(ver.data) && applyTransportLegs(ver.data)) needWrite = true;
+                    });
                     if (!itinVersions) {
                         const v1 = JSON.parse(JSON.stringify(itinerary));
                         itinerary = buildItineraryV2(itinerary);

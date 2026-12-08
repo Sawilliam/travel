@@ -851,7 +851,7 @@
         ];
 
         // === 景點間交通段（依日期插入；雲端行程只自動補一次，之後刪改不會被加回） ===
-        const TRANSPORT_VERSION = 6;
+        const TRANSPORT_VERSION = 7;
         const TRANSPORT_LEGS = [
             { date: "12/16", ev: { tid: "t1a", time: "21:00", title: "羽田 T3 → 機場飯店（步行 約 5–10 分）", type: "transport", icon: "fa-person-walking",
                 desc: "20:20 落地，帶小孩入境＋領行李抓約 40 分。飯店就在機場內，直接步行過去 Check-in，不用再轉車。" } },
@@ -1003,6 +1003,25 @@
                         e.map = '軽井沢駅';
                     }
                 });
+            }
+            if (v < 7) {
+                // KidZania 08:00 前排隊：上野提早到 06:50 出發
+                const d22 = findDay('12/22');
+                if (d22) {
+                    (d22.events || []).forEach(e => {
+                        if (e.tid === 't7a') {
+                            e.time = '06:50';
+                            e.title = '上野 → 豐洲（電車 約 35–40 分，抓 60 分）';
+                            e.desc = 'JR 山手線／京濱東北線上野 → 有樂町，轉東京 Metro 有樂町線到「豐洲站」，出站步行約 3–5 分到 LaLaport。<br>⏰ 06:50 出發 → 約 07:30–07:50 到，<b>08:00 前排隊</b>。早上通勤尖峰車廂擠，帶小孩多抓緩衝。早餐可先在超商買飯糰在路上吃。';
+                        } else if ((e.title || '').includes('KidZania') && e.type !== 'transport') {
+                            e.time = '07:50';
+                            e.title = 'KidZania Tokyo（08:00 前排隊｜第 1 部 09:00–15:00）';
+                            if (typeof e.desc === 'string') e.desc = e.desc.replace('建議 08:30 前抵達報到領取入場號碼。', '<b>08:00 前</b>到 Urban Dock LaLaport 豐洲 3F 排隊，報到領取入場號碼。');
+                        }
+                    });
+                    d22.events.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+                    if (typeof d22.intro === 'string' && !d22.intro.includes('08:00')) d22.intro = d22.intro.replace('全天安排', '06:50 從上野出發，08:00 前排隊，全天安排');
+                }
             }
             itin.forEach(d => { d._tv = TRANSPORT_VERSION; });
             return true;

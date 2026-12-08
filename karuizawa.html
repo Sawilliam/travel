@@ -851,12 +851,12 @@
         ];
 
         // === 景點間交通段（依日期插入；雲端行程只自動補一次，之後刪改不會被加回） ===
-        const TRANSPORT_VERSION = 2;
+        const TRANSPORT_VERSION = 3;
         const TRANSPORT_LEGS = [
-            { date: "12/16", ev: { tid: "t1a", time: "20:50", title: "羽田 → 東京飯店（計程車 約 30–40 分）", type: "transport", icon: "fa-car",
-                desc: "入境出關後，帶小孩＋行李建議直接在 T3 出口排計程車進市區（約 30–40 分）；或搭京急線／東京單軌電車再轉乘。" } },
-            { date: "12/17", ev: { tid: "t2a", time: "09:45", title: "飯店 → 東京站（地鐵／計程車 約 15–20 分）", type: "transport", icon: "fa-car",
-                desc: "預留時間在東京站買鐵路便當。北陸新幹線在東京站 20–23 號月台。" } },
+            { date: "12/16", ev: { tid: "t1a", time: "20:50", title: "羽田 T3 → 機場飯店（步行 約 5–10 分）", type: "transport", icon: "fa-person-walking",
+                desc: "飯店就在機場內，入境領完行李後直接步行過去 Check-in，不用再轉車。" } },
+            { date: "12/17", ev: { tid: "t2a", time: "09:30", title: "羽田 → 東京站（單軌電車／京急轉 JR 約 40 分）", type: "transport", icon: "fa-train",
+                desc: "東京單軌電車到濱松町轉 JR 山手線，或京急線到品川轉 JR 到東京站（北陸新幹線不停品川）。帶行李也可搭計程車約 30 分。北陸新幹線在東京站 20–23 號月台，預留時間買鐵路便當。" } },
             { date: "12/17", ev: { tid: "t2b", time: "11:40", title: "輕井澤站 → 王子大飯店（免費接駁巴士 約 5–10 分）", type: "transport", icon: "fa-bus",
                 desc: "從輕井澤站南口出站，搭王子飯店免費接駁巴士到飯店寄放行李。王子 Outlet 就在南口旁，步行即達。", map: "軽井沢駅 南口" } },
             { date: "12/17", ev: { tid: "t2c", time: "16:45", title: "雪場 → 王子 Outlet（步行／接駁 約 5–10 分）", type: "transport", icon: "fa-person-walking",
@@ -919,6 +919,22 @@
                     });
                     d.events.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
                 }
+            }
+            if (v < 3) {
+                // 第一天住羽田機場內飯店：機場步行即達，隔天改從羽田出發到東京站
+                const legs = Object.fromEntries(TRANSPORT_LEGS.map(l => [l.ev.tid, l.ev]));
+                ['12/16', '12/17'].forEach(date => {
+                    const d = findDay(date);
+                    if (!d || !Array.isArray(d.events)) return;
+                    if (date === '12/16' && typeof d.intro === 'string')
+                        d.intro = d.intro.replace('住：東京｜', '住：羽田機場內飯店｜').replace('前往飯店辦理入住', '步行到機場內飯店辦理入住');
+                    d.events.forEach(e => {
+                        if (e.tid === 't1a' || e.tid === 't2a') Object.assign(e, legs[e.tid]);
+                        if (date === '12/16' && e.type === 'hotel' && typeof e.desc === 'string')
+                            e.desc = e.desc.replace('抵達東京市區飯店辦理入住', '步行到機場內飯店辦理入住');
+                    });
+                    d.events.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+                });
             }
             itin.forEach(d => { d._tv = TRANSPORT_VERSION; });
             return true;

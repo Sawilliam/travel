@@ -981,6 +981,99 @@
         }
         applyTransportLegs(defaultItinerary);
 
+        // === 行程版本：v1 原始版 / v2 慢遊版（學齡前小孩、少回飯店、加點燈與室內） ===
+        function buildItineraryV2(src) {
+            const itin = JSON.parse(JSON.stringify(src));
+            const day = (date) => itin.find(x => typeof x.date === 'string' && x.date.startsWith(date));
+            const sortDay = (d) => d.events.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+            const isChurch = (e) => (e.title || '').includes('高原教會');
+
+            // 12/17：教會移到 12/18，Outlet 晚餐順看點燈
+            const d17 = day('12/17');
+            if (d17 && Array.isArray(d17.events)) {
+                d17.events = d17.events.filter(e => !isChurch(e));
+                d17.events.forEach(e => {
+                    if (e.type === 'shopping' && (e.title || '').includes('Outlet')) {
+                        e.title = '王子 Outlet 逛街＆晚餐＋冬季點燈';
+                        e.desc = (e.desc || '') + '<br>✨ 王子購物廣場冬季點燈 17:00–22:00（往年 11 月～隔年 3 月），晚餐後散步看燈，看完直接回飯店休息。';
+                    }
+                });
+                d17.intro = '住：輕井澤王子大飯店｜中午抵達輕井澤，下午玩雪，傍晚逛 Outlet＋看冬季點燈，早點回飯店休息（教會改到 12/18）。';
+            }
+
+            // 12/18：下午回房午睡，傍晚 Outlet，晚上教會
+            const d18 = day('12/18');
+            if (d18 && Array.isArray(d18.events)) {
+                d18.events = d18.events.filter(e => !(e.type === 'shopping' && e.time === '14:30'));
+                d18.events.push(
+                    { time: '14:00', title: '回王子房間午睡休息', type: 'hotel', icon: 'fa-bed',
+                      desc: '滑雪課後回飯店讓小孩午睡、大人整理雪具，養足精神晚上去教會。' },
+                    { time: '17:00', title: '王子 Outlet 補逛＆晚餐', type: 'shopping', icon: 'fa-bag-shopping',
+                      desc: '睡醒後去 Outlet 補買、早點吃晚餐，順便看冬季點燈。', map: '軽井沢・プリンスショッピングプラザ' }
+                );
+                d18.events.forEach(e => {
+                    if (isChurch(e) && e.type !== 'transport') {
+                        e.title = '輕井澤高原教會（聖誕燭光夜）';
+                        e.icon = 'fa-star';
+                        e.desc = '下午已午睡，晚上精神比較好。出發前確認官網活動時間與是否需事前預約；戶外很冷，小孩穿最厚的。回程計程車記得先預約。';
+                    }
+                });
+                sortDay(d18);
+                d18.intro = '住：輕井澤王子大飯店｜早上滑雪課，下午回房午睡，傍晚 Outlet 晚餐，晚上去高原教會。';
+            }
+
+            // 12/19：入住後在 TAMARIBA 休息
+            const d19 = day('12/19');
+            if (d19 && Array.isArray(d19.events)) {
+                d19.events.push({ time: '15:45', title: 'BEB5 TAMARIBA 休息', type: 'activity', icon: 'fa-mug-hot',
+                    desc: 'BEB5 房客 24 小時可用的公共休息區，有飲料、可免費借桌遊。讓小孩坐著玩一下再去泡湯。', map: '星野リゾート BEB5軽井沢' });
+                sortDay(d19);
+            }
+
+            // 12/20：草莓 → 繪本之森美術館 → 回 BEB5 休息 → 白絲瀑布點燈 → 榆樹街晚餐
+            const d20 = day('12/20');
+            if (d20 && Array.isArray(d20.events)) {
+                const falls = d20.events.find(e => (e.title || '').includes('白絲瀑布') && e.type !== 'transport');
+                d20.events = d20.events.filter(e => !['t5b', 't5c', 't5d'].includes(e.tid)
+                    && !((e.title || '').includes('舊輕井澤') && e.type !== 'transport'));
+                d20.events.push(
+                    { tid: 'v2t5b', time: '11:20', title: '草莓園 → 繪本之森美術館（計程車 約 15–20 分）', type: 'transport', icon: 'fa-car',
+                      desc: '採完請園方幫忙叫車，或先跟司機約好回程時間。', map: '軽井沢絵本の森美術館' },
+                    { time: '11:40', title: '繪本之森美術館／Erz 玩具博物館＋午餐', type: 'activity', icon: 'fa-book-open',
+                      desc: '室內、適合小孩，有聖誕裝飾特展（至 1/11）。12 月 10:00–16:00，週二休館，12 月其他休館日請看官網。兩館共通券較划算，附近找地方吃午餐、取暖。', map: '軽井沢絵本の森美術館' },
+                    { tid: 'v2t5c', time: '14:30', title: '→ 回 BEB5（計程車 約 15–20 分）', type: 'transport', icon: 'fa-car',
+                      desc: '請美術館櫃台幫忙叫車。', map: '星野リゾート BEB5軽井沢' },
+                    { time: '14:50', title: 'BEB5 休息（TAMARIBA／房間）', type: 'hotel', icon: 'fa-bed',
+                      desc: '小孩午睡或在 TAMARIBA 玩桌遊，晚上看點燈前先充電。' },
+                    { tid: 'v2t5d', time: '16:30', title: 'BEB5 → 白絲瀑布（計程車 約 20–25 分）', type: 'transport', icon: 'fa-car',
+                      desc: '請櫃台預約來回計程車，或請司機等候（點燈結束後山區很難叫車）。白糸ハイランドウェイ為收費道路。', map: '白糸の滝 軽井沢' },
+                    { tid: 'v2t5e', time: '18:15', title: '白絲瀑布 → 榆樹街（計程車 約 20–25 分）', type: 'transport', icon: 'fa-car',
+                      desc: '搭預約好的計程車回星野區。', map: 'ハルニレテラス' },
+                    { time: '18:45', title: '榆樹街晚餐', type: 'food', icon: 'fa-utensils',
+                      desc: '在榆樹街吃晚餐，吃完步行回 BEB5。', map: 'ハルニレテラス' }
+                );
+                if (falls) {
+                    falls.time = '17:00';
+                    falls.title = '白絲瀑布（聖誕點燈 17:00–19:00）';
+                    falls.desc = '去年在 12/20–21 有聖誕點燈，今年日期出發前請確認。<br>⚠️ 若 12/20 沒有點燈：改成 14:30 從美術館直接搭車過去白天看，再回 BEB5 休息。<br>冬季步道濕滑、天黑很冷，小孩穿防滑雪靴＋最厚外套。';
+                    if (!d20.events.includes(falls)) d20.events.push(falls);
+                }
+                sortDay(d20);
+                d20.intro = '住：BEB5 輕井澤／類似｜上午採草莓，中午室內的繪本之森美術館，下午回 BEB5 休息，傍晚看白絲瀑布聖誕點燈，晚餐在榆樹街。';
+            }
+
+            // 12/21：舊輕井澤改為可選
+            const d21 = day('12/21');
+            if (d21 && Array.isArray(d21.events)) {
+                d21.events.forEach(e => {
+                    if (e.type === 'shopping' && (e.title || '').includes('舊輕井澤')) {
+                        e.desc = (e.desc || '') + '<br>💡 若不一定要買澤屋果醬／淺野屋限定卡士達可頌，可改成留在星野區逛榆樹街吃午餐，伴手禮在輕井澤站補買，少一趟計程車。';
+                    }
+                });
+            }
+            return itin;
+        }
+
         const defaultChecklistData = {
             "pre_trip": {
                 title: "📅 行前準備＆預約",
@@ -1150,6 +1243,7 @@
         let hasAutoSwitchedToToday = false; 
 
         let db = null; let auth = null;
+        let itinVersions = null; let activeItinVersion = null;
         let isItineraryReady = false; let isChecklistReady = false; 
         let isShoppingReady = false; let isShopCatReady = false;
         let isExpenseReady = false;
@@ -1417,6 +1511,26 @@
             });
         };
 
+        // === 切換行程版本（目前版本的修改會先存回該版本） ===
+        window.switchItineraryVersion = async function(key) {
+            if (!itinVersions || !itinVersions[key] || key === activeItinVersion) return;
+            if (activeItinVersion && itinVersions[activeItinVersion]) {
+                itinVersions[activeItinVersion].data = JSON.parse(JSON.stringify(itinerary));
+            }
+            itinerary = JSON.parse(JSON.stringify(itinVersions[key].data));
+            activeItinVersion = key;
+            if (activeDay > itinerary.length) activeDay = 1;
+            localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary));
+            if (activeTab === 'itinerary') renderItinerary(document.getElementById('app-content'), false, false);
+            if (db && auth?.currentUser && isItineraryReady) {
+                try {
+                    await setDoc(doc(db, FIRESTORE_TRIP_DOC, 'data', 'itinerary', 'shared'),
+                        { data: itinerary, versions: itinVersions, activeVersion: key });
+                    showToast(`已切換到 ${itinVersions[key].name}`);
+                } catch (e) { console.error(e); showToast('切換失敗，請稍後再試'); }
+            }
+        };
+
         // === 啟動資料庫即時監聽 ===
         function startRealtimeListeners() {
             const handleSnapError = (error, name) => {
@@ -1444,9 +1558,24 @@
                 if (docSnap.metadata.hasPendingWrites) return;
                 if (!isItineraryReady) isItineraryReady = true;
                 if (docSnap.exists()) {
-                    itinerary = docSnap.data().data;
-                    if (applyTransportLegs(itinerary)) {
-                        setDoc(docRef, { data: itinerary }).catch(e => handleSnapError(e, "Itinerary Transport"));
+                    const snap = docSnap.data();
+                    itinerary = snap.data;
+                    let needWrite = applyTransportLegs(itinerary);
+                    itinVersions = snap.versions || null;
+                    activeItinVersion = snap.activeVersion || null;
+                    if (!itinVersions) {
+                        const v1 = JSON.parse(JSON.stringify(itinerary));
+                        itinerary = buildItineraryV2(itinerary);
+                        itinVersions = {
+                            v1: { name: 'v1 原始版', data: v1 },
+                            v2: { name: 'v2 慢遊版', data: JSON.parse(JSON.stringify(itinerary)) }
+                        };
+                        activeItinVersion = 'v2';
+                        needWrite = true;
+                    }
+                    if (needWrite) {
+                        setDoc(docRef, { data: itinerary, versions: itinVersions, activeVersion: activeItinVersion })
+                            .catch(e => handleSnapError(e, "Itinerary Versions"));
                     }
                 } else {
                     itinerary = defaultItinerary;
@@ -2220,7 +2349,9 @@
                 const syncIcon = document.getElementById('sync-icon'); 
                 if (syncIcon) syncIcon.className = 'fa-solid fa-cloud-arrow-up text-sky-500 text-xs ml-1 animate-pulse';
                 try { 
-                    await setDoc(doc(db, FIRESTORE_TRIP_DOC, 'data', collectionName, 'shared'), { data: dataObj }); 
+                    const ref = doc(db, FIRESTORE_TRIP_DOC, 'data', collectionName, 'shared');
+                    if (collectionName === 'itinerary') await setDoc(ref, { data: dataObj }, { merge: true }); // 保留 versions / activeVersion
+                    else await setDoc(ref, { data: dataObj }); 
                     showToast(`已儲存`); 
                     if (syncIcon) syncIcon.className = 'fa-solid fa-cloud text-sky-500 text-xs ml-1'; 
                 } catch (e) { 
@@ -2493,6 +2624,12 @@
             
             nav += `<button onclick="openAddDayModal()" class="snap-start flex-shrink-0 px-4 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap bg-white/75 text-sky-600 border border-dashed border-sky-300 hover:bg-white active:scale-95 flex items-center gap-1.5"><i class="fa-solid fa-plus text-xs"></i> 新增天</button><div class="w-1 flex-shrink-0"></div></div>`;
             
+            const verKeys = itinVersions ? Object.keys(itinVersions).sort() : [];
+            if (verKeys.length > 1) {
+                const btns = verKeys.map(k => `<button onclick="switchItineraryVersion('${k}')" class="px-3 py-1.5 rounded-full text-xs font-bold transition-all ${k === activeItinVersion ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-600 hover:text-sky-600'}">${itinVersions[k].name}</button>`).join('');
+                nav = `<div class="flex items-center justify-between gap-2 mb-1"><span class="text-xs font-bold text-slate-500"><i class="fa-solid fa-code-branch mr-1 text-sky-500"></i>行程版本</span><div class="flex bg-white/85 border border-sky-100 rounded-full p-0.5 shadow-sm">${btns}</div></div>` + nav;
+            }
+
             if (itinerary.length === 0) {
                 container.innerHTML = nav + EMPTY_ITINERARY_HTML;
                 return;

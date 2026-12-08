@@ -851,31 +851,31 @@
         ];
 
         // === 景點間交通段（依日期插入；雲端行程只自動補一次，之後刪改不會被加回） ===
-        const TRANSPORT_VERSION = 3;
+        const TRANSPORT_VERSION = 4;
         const TRANSPORT_LEGS = [
-            { date: "12/16", ev: { tid: "t1a", time: "20:50", title: "羽田 T3 → 機場飯店（步行 約 5–10 分）", type: "transport", icon: "fa-person-walking",
-                desc: "飯店就在機場內，入境領完行李後直接步行過去 Check-in，不用再轉車。" } },
-            { date: "12/17", ev: { tid: "t2a", time: "09:30", title: "羽田 → 東京站（單軌電車／京急轉 JR 約 40 分）", type: "transport", icon: "fa-train",
-                desc: "東京單軌電車到濱松町轉 JR 山手線，或京急線到品川轉 JR 到東京站（北陸新幹線不停品川）。帶行李也可搭計程車約 30 分。北陸新幹線在東京站 20–23 號月台，預留時間買鐵路便當。" } },
+            { date: "12/16", ev: { tid: "t1a", time: "21:00", title: "羽田 T3 → 機場飯店（步行 約 5–10 分）", type: "transport", icon: "fa-person-walking",
+                desc: "20:20 落地，帶小孩入境＋領行李抓約 40 分。飯店就在機場內，直接步行過去 Check-in，不用再轉車。" } },
+            { date: "12/17", ev: { tid: "t2a", time: "09:15", title: "羽田 → 東京站（電車 約 40 分，抓 75 分）", type: "transport", icon: "fa-train",
+                desc: "東京單軌電車到濱松町轉 JR 山手線／京濱東北線到東京站，或京急線到品川轉 JR（北陸新幹線不停品川）。帶小孩＋行李轉乘慢，多抓 30 分緩衝，順便買鐵路便當。北陸新幹線在東京站 20–23 號月台。" } },
             { date: "12/17", ev: { tid: "t2b", time: "11:40", title: "輕井澤站 → 王子大飯店（免費接駁巴士 約 5–10 分）", type: "transport", icon: "fa-bus",
                 desc: "從輕井澤站南口出站，搭王子飯店免費接駁巴士到飯店寄放行李。王子 Outlet 就在南口旁，步行即達。", map: "軽井沢駅 南口" } },
-            { date: "12/17", ev: { tid: "t2c", time: "16:45", title: "雪場 → 王子 Outlet（步行／接駁 約 5–10 分）", type: "transport", icon: "fa-person-walking",
-                desc: "雪場、飯店與 Outlet 都在同一區，可步行或搭飯店接駁巴士。" } },
-            { date: "12/17", ev: { tid: "t2d", time: "19:00", title: "→ 輕井澤高原教會（計程車 約 15 分）", type: "transport", icon: "fa-car",
-                desc: "高原教會在星野區，晚上請飯店櫃台叫計程車。冬季夜間車少，回程記得先預約或請教會附近叫車。", map: "軽井沢高原教会" } },
-            { date: "12/18", ev: { tid: "t3a", time: "09:10", title: "飯店 → 雪場（步行／接駁 約 5 分）", type: "transport", icon: "fa-person-walking",
-                desc: "王子飯店到滑雪場步行或搭館內接駁即可。" } },
-            { date: "12/18", ev: { tid: "t3b", time: "19:00", title: "→ 輕井澤高原教會（計程車 約 15 分）", type: "transport", icon: "fa-car",
-                desc: "若今晚去教會，請飯店櫃台叫計程車，回程記得先預約。", map: "軽井沢高原教会" } },
-            { date: "12/19", ev: { tid: "t4a", time: "15:00", title: "王子 → BEB5 輕井澤（計程車 約 15–20 分）", type: "transport", icon: "fa-car",
-                desc: "帶著行李，建議請王子櫃台叫計程車直接到星野區。BEB5 15:00 可 Check-in。", map: "星野リゾート BEB5軽井沢" } },
+            { date: "12/17", ev: { tid: "t2c", time: "16:40", title: "雪場 → 王子 Outlet（步行／接駁 約 5–10 分）", type: "transport", icon: "fa-person-walking",
+                desc: "雪場、飯店與 Outlet 都在同一區。玩完雪先回飯店換掉濕衣服再去，多抓 20 分。" } },
+            { date: "12/17", ev: { tid: "t2d", time: "18:50", title: "→ 輕井澤高原教會（計程車 約 15 分）", type: "transport", icon: "fa-car",
+                desc: "高原教會在星野區，請飯店櫃台提早叫計程車（冬季夜間車少，等車可能要 10–20 分）。回程記得先預約或請教會附近叫車。", map: "軽井沢高原教会" } },
+            { date: "12/18", ev: { tid: "t3a", time: "08:50", title: "飯店 → 雪場（步行／接駁 約 5 分）", type: "transport", icon: "fa-person-walking",
+                desc: "提早 40 分出門：小孩穿雪衣、雪靴、租借雪具都很花時間。" } },
+            { date: "12/18", ev: { tid: "t3b", time: "18:50", title: "→ 輕井澤高原教會（計程車 約 15 分）", type: "transport", icon: "fa-car",
+                desc: "若今晚去教會，請飯店櫃台提早叫計程車，回程記得先預約。", map: "軽井沢高原教会" } },
+            { date: "12/19", ev: { tid: "t4a", time: "14:45", title: "王子 → BEB5 輕井澤（計程車 約 15–20 分）", type: "transport", icon: "fa-car",
+                desc: "先取寄放行李，請王子櫃台叫計程車直接到星野區。BEB5 15:00 可 Check-in。", map: "星野リゾート BEB5軽井沢" } },
             { date: "12/19", ev: { tid: "t4b", time: "17:15", title: "BEB5 → 蜻蜓之湯（步行 約 5 分）", type: "transport", icon: "fa-person-walking",
                 desc: "BEB5 位於星野區入口，溫泉與榆樹街都在步行範圍。", map: "星野温泉 トンボの湯" } },
             { date: "12/19", ev: { tid: "t4c", time: "18:45", title: "蜻蜓之湯 → 榆樹街（步行 約 5 分）", type: "transport", icon: "fa-person-walking",
-                desc: "泡完湯沿星野區步道走到榆樹街，晚上路面可能結冰，注意腳下。", map: "ハルニレテラス" } },
-            { date: "12/20", ev: { tid: "t5a", time: "09:10", title: "BEB5 → 輕井澤 Garden Farm（計程車 約 20 分）", type: "transport", icon: "fa-car",
-                desc: "草莓園在發地地區，大眾運輸不便，請 BEB5 櫃台預約計程車。⚠️ 冬季營業 10:00–15:00、週二公休。採完請園方幫忙叫車，或先跟司機約好回程時間。", map: "軽井沢ガーデンファーム" } },
-            { date: "12/20", ev: { tid: "t5b", time: "12:00", title: "草莓園 → 午餐 → 白絲瀑布（計程車 約 30–40 分）", type: "transport", icon: "fa-car",
+                desc: "泡完湯讓小孩把頭髮吹乾再出門。晚上路面可能結冰，注意腳下。", map: "ハルニレテラス" } },
+            { date: "12/20", ev: { tid: "t5a", time: "09:30", title: "BEB5 → 輕井澤 Garden Farm（計程車 約 20 分）", type: "transport", icon: "fa-car",
+                desc: "草莓園在發地地區，大眾運輸不便。前一晚請 BEB5 櫃台預約計程車，多抓 10 分緩衝。⚠️ 冬季營業 10:00–15:00、週二公休。採完請園方幫忙叫車，或先跟司機約好回程時間。", map: "軽井沢ガーデンファーム" } },
+            { date: "12/20", ev: { tid: "t5b", time: "11:20", title: "草莓園 → 午餐 → 白絲瀑布（計程車 約 30–40 分）", type: "transport", icon: "fa-car",
                 desc: "草莓園在南邊、白絲瀑布在北邊山區，可先到中輕井澤或榆樹街吃午餐再出發（白糸ハイランドウェイ為收費道路）。", map: "白糸の滝 軽井沢" } },
             { date: "12/20", ev: { tid: "t5c", time: "15:30", title: "白絲瀑布 → 舊輕井澤（計程車／巴士 約 25 分）", type: "transport", icon: "fa-bus",
                 desc: "可搭草輕交通／西武巴士往輕井澤站方向（冬季班次少，出發前先查時刻表），或請瀑布附近叫計程車。", map: "旧軽井沢銀座通り" } },
@@ -885,12 +885,12 @@
                 desc: "BEB5 退房時間 11:00，可先退房寄放行李再去泡湯。", map: "星野温泉 トンボの湯" } },
             { date: "12/21", ev: { tid: "t6b", time: "11:15", title: "星野 → 舊輕井澤（計程車 約 15 分）", type: "transport", icon: "fa-car",
                 desc: "計程車最方便，也可搭町內循環巴士。", map: "旧軽井沢銀座通り" } },
-            { date: "12/21", ev: { tid: "t6c", time: "14:15", title: "取行李 → 輕井澤站（計程車 約 15 分）", type: "transport", icon: "fa-car",
-                desc: "回 BEB5 取寄放的行李，再搭計程車到輕井澤站。提早到可在站內補買伴手禮與便當。", map: "軽井沢駅" } },
-            { date: "12/22", ev: { tid: "t7a", time: "07:50", title: "飯店 → 豐洲（地鐵有樂町線 約 20–30 分）", type: "transport", icon: "fa-train",
-                desc: "搭東京 Metro 有樂町線到「豐洲站」，出站步行約 3–5 分到 LaLaport；也可搭百合海鷗號到「新豐洲站」。帶小孩趕時間可直接搭計程車。", map: "豊洲駅" } },
-            { date: "12/22", ev: { tid: "t7b", time: "19:00", title: "豐洲 → 飯店（地鐵／計程車 約 20–30 分）", type: "transport", icon: "fa-train",
-                desc: "從豐洲站搭有樂町線回飯店，購物戰利品多的話建議直接搭計程車。" } }
+            { date: "12/21", ev: { tid: "t6c", time: "13:45", title: "取行李 → 輕井澤站（計程車 約 15 分，抓 75 分）", type: "transport", icon: "fa-car",
+                desc: "回 BEB5 取寄放的行李，再搭計程車到輕井澤站。帶小孩＋行李多抓緩衝，提早到可在站內補買伴手禮與便當。", map: "軽井沢駅" } },
+            { date: "12/22", ev: { tid: "t7a", time: "07:30", title: "上野 → 豐洲（電車 約 35–40 分，抓 60 分）", type: "transport", icon: "fa-train",
+                desc: "JR 山手線／京濱東北線上野 → 有樂町，轉東京 Metro 有樂町線到「豐洲站」，出站步行約 3–5 分到 LaLaport。早上通勤尖峰車廂擠，帶小孩多抓緩衝，08:30 前到報到。", map: "豊洲駅" } },
+            { date: "12/22", ev: { tid: "t7b", time: "18:45", title: "豐洲 → 上野（電車 約 35–40 分）", type: "transport", icon: "fa-train",
+                desc: "有樂町線豐洲 → 有樂町，轉 JR 山手線／京濱東北線回上野。小孩玩一整天會累，提早出發避開晚高峰。", map: "上野駅" } }
         ];
         function applyTransportLegs(itin) {
             if (!Array.isArray(itin) || itin.length === 0) return false;
@@ -935,6 +935,32 @@
                     });
                     d.events.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
                 });
+            }
+            if (v < 4) {
+                // 市區不搭計程車、東京後兩晚住上野、帶小孩加大緩衝：交通段整批更新
+                const legs = Object.fromEntries(TRANSPORT_LEGS.map(l => [l.ev.tid, l.ev]));
+                itin.forEach(d => (d.events || []).forEach(e => { if (legs[e.tid]) Object.assign(e, legs[e.tid]); }));
+                const d6 = findDay('12/21'), d7 = findDay('12/22'), d8 = findDay('12/23');
+                if (d6) {
+                    if (typeof d6.intro === 'string') d6.intro = d6.intro.replace('住：東京（或可加住輕井澤）｜', '住：上野｜').replace('下午搭新幹線回東京', '下午搭新幹線直達上野');
+                    (d6.events || []).forEach(e => {
+                        if (e.type === 'transport' && e.time === '15:00' && (e.title || '').includes('返回東京')) {
+                            e.title = '輕井澤 → 上野（北陸新幹線 約 1 小時）｜入住上野飯店';
+                            e.desc = '搭北陸新幹線直接在「上野站」下車（不用坐到東京站），步行到上野飯店辦理入住。';
+                            e.map = '上野駅';
+                        }
+                    });
+                }
+                if (d7 && typeof d7.intro === 'string') d7.intro = d7.intro.replace('住：東京｜', '住：上野｜');
+                if (d8) (d8.events || []).forEach(e => {
+                    if (e.type === 'transport' && (e.title || '').includes('前往成田機場')) {
+                        e.time = '09:45';
+                        e.title = '上野 → 成田機場（京成 Skyliner 約 45 分）';
+                        e.desc = '從「京成上野站」搭 Skyliner（全車對號座，建議先上網訂票）約 41–45 分到成田機場。國際線帶小孩建議起飛前 3 小時抵達（約 10:45），辦理託運後再逛免稅店。出發前確認星宇在成田的航廈。';
+                        e.map = '京成上野駅';
+                    }
+                });
+                itin.forEach(d => (d.events || []).sort((a, b) => (a.time || '').localeCompare(b.time || '')));
             }
             itin.forEach(d => { d._tv = TRANSPORT_VERSION; });
             return true;

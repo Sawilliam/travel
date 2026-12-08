@@ -851,7 +851,7 @@
         ];
 
         // === 景點間交通段（依日期插入；雲端行程只自動補一次，之後刪改不會被加回） ===
-        const TRANSPORT_VERSION = 1;
+        const TRANSPORT_VERSION = 2;
         const TRANSPORT_LEGS = [
             { date: "12/16", ev: { tid: "t1a", time: "20:50", title: "羽田 → 東京飯店（計程車 約 30–40 分）", type: "transport", icon: "fa-car",
                 desc: "入境出關後，帶小孩＋行李建議直接在 T3 出口排計程車進市區（約 30–40 分）；或搭京急線／東京單軌電車再轉乘。" } },
@@ -894,13 +894,32 @@
         ];
         function applyTransportLegs(itin) {
             if (!Array.isArray(itin) || itin.length === 0) return false;
-            if (itin.some(d => (d._tv || 0) >= TRANSPORT_VERSION)) return false;
-            TRANSPORT_LEGS.forEach(({ date, ev }) => {
-                const d = itin.find(x => typeof x.date === 'string' && x.date.startsWith(date));
-                if (!d || !Array.isArray(d.events) || d.events.some(e => e.tid === ev.tid)) return;
-                const idx = d.events.findIndex(e => (e.time || '') > ev.time);
-                if (idx === -1) d.events.push({ ...ev }); else d.events.splice(idx, 0, { ...ev });
-            });
+            const v = Math.max(0, ...itin.map(d => d._tv || 0));
+            if (v >= TRANSPORT_VERSION) return false;
+            const findDay = (date) => itin.find(x => typeof x.date === 'string' && x.date.startsWith(date));
+            if (v < 1) {
+                TRANSPORT_LEGS.forEach(({ date, ev }) => {
+                    const d = findDay(date);
+                    if (!d || !Array.isArray(d.events) || d.events.some(e => e.tid === ev.tid)) return;
+                    const idx = d.events.findIndex(e => (e.time || '') > ev.time);
+                    if (idx === -1) d.events.push({ ...ev }); else d.events.splice(idx, 0, { ...ev });
+                });
+            }
+            if (v < 2) {
+                // 採草莓改 10:00 開始、約 11:20 結束（園區冬季 10:00 才開）
+                const d = findDay("12/20");
+                if (d && Array.isArray(d.events)) {
+                    d.events.forEach(e => {
+                        if (e.tid === 't5a') e.time = '09:35';
+                        else if (e.tid === 't5b') e.time = '11:20';
+                        else if ((e.title || '').includes('採草莓') && e.time === '09:30') {
+                            e.time = '10:00';
+                            e.desc = '⏰ 10:00 – 約 11:20（園區冬季營業 10:00–15:00、週二公休）<br>' + (e.desc || '');
+                        }
+                    });
+                    d.events.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+                }
+            }
             itin.forEach(d => { d._tv = TRANSPORT_VERSION; });
             return true;
         }

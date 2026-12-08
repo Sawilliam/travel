@@ -851,7 +851,7 @@
         ];
 
         // === 景點間交通段（依日期插入；雲端行程只自動補一次，之後刪改不會被加回） ===
-        const TRANSPORT_VERSION = 4;
+        const TRANSPORT_VERSION = 5;
         const TRANSPORT_LEGS = [
             { date: "12/16", ev: { tid: "t1a", time: "21:00", title: "羽田 T3 → 機場飯店（步行 約 5–10 分）", type: "transport", icon: "fa-person-walking",
                 desc: "20:20 落地，帶小孩入境＋領行李抓約 40 分。飯店就在機場內，直接步行過去 Check-in，不用再轉車。" } },
@@ -961,6 +961,20 @@
                     }
                 });
                 itin.forEach(d => (d.events || []).sort((a, b) => (a.time || '').localeCompare(b.time || '')));
+            }
+            if (v < 5) {
+                // 星宇在成田第 2 航廈
+                const d8 = findDay('12/23');
+                if (d8) (d8.events || []).forEach(e => {
+                    if (typeof e.desc !== 'string') return;
+                    if ((e.title || '').includes('Skyliner')) {
+                        e.desc = e.desc.replace('出發前確認星宇在成田的航廈。', '星宇在成田<b>第 2 航廈</b>，Skyliner 在「空港第2ビル站」下車（不要坐到終點站成田機場站）。');
+                        e.map = '成田空港 第2ターミナル';
+                    } else if ((e.title || '').includes('JX801')) {
+                        e.desc = e.desc.replace('東京成田 (NRT) 起飛', '東京成田 (NRT T2) 起飛');
+                        e.map = '成田空港 第2ターミナル';
+                    }
+                });
             }
             itin.forEach(d => { d._tv = TRANSPORT_VERSION; });
             return true;

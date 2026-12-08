@@ -2639,6 +2639,19 @@
             </div>
         `;
 
+        // 計程車段：依出發時間＋標題中的「約 X–Y 分」推算抵達時間
+        function taxiTimeInfo(ev) {
+            if (!ev || !/計程車/.test(ev.title || '')) return null;
+            const m = (ev.title || '').match(/約\s*(\d+)\s*(?:[–~\-－]\s*(\d+))?\s*分/);
+            const t = (ev.time || '').match(/^(\d{1,2}):(\d{2})$/);
+            if (!m || !t) return null;
+            const lo = parseInt(m[1], 10), hi = parseInt(m[2] || m[1], 10);
+            const fmt = (mins) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+            const start = parseInt(t[1], 10) * 60 + parseInt(t[2], 10);
+            const arrive = lo === hi ? fmt(start + hi) : `${fmt(start + lo)}–${fmt(start + hi)}`;
+            return { depart: ev.time, arrive, ride: lo === hi ? `${lo} 分` : `${lo}–${hi} 分` };
+        }
+
         function renderItinerary(container, shouldResetScroll = true, isFirstRender = false) {
             let nav = `<div class="sticky top-[calc(env(safe-area-inset-top)+70px)] z-40 py-2 -mx-5 px-5 flex overflow-x-auto hide-scrollbar gap-2.5 snap-x scroll-pl-5" id="day-nav">`;
             
@@ -2720,6 +2733,7 @@
                                                 <button onclick="openEditModal(${data.day}, ${idx})" class="text-slate-300 hover:text-sky-500 transition-colors p-1 flex-shrink-0"><i class="fa-solid fa-pen text-sm"></i></button>
                                             </h3>
                                             ${ev.booked ? '<span class="inline-block mt-1.5 text-[10px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">已預訂</span>' : ''}
+                                            ${(() => { const tx = taxiTimeInfo(ev); return tx ? `<span class="inline-block mt-1.5 text-[11px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200"><i class="fa-solid fa-taxi mr-1"></i>${tx.depart} 出發 → 約 ${tx.arrive} 抵達</span>` : ''; })()}
                                         </div>
                                     </div>
                                     <div class="flex gap-2 mt-3 pt-3 border-t border-slate-100">
@@ -2733,6 +2747,7 @@
                             <div class="expand-inner">
                                 <div class="text-sm text-slate-700 bg-sky-50/90 backdrop-blur-md rounded-b-2xl border border-sky-100 border-t-0 px-5 pt-7 pb-5 relative z-0 leading-relaxed shadow-inner">
                                     ${ev.image ? `<img src="${ev.image}" class="w-full h-40 object-cover rounded-xl mb-3 cursor-pointer border border-white shadow-sm" onclick="openLightbox('${ev.image}')">` : ''}
+                                    ${(() => { const tx = taxiTimeInfo(ev); return tx ? `<div class="mb-2 font-bold text-blue-700">🚕 ${tx.depart} 出發 → 約 ${tx.arrive} 抵達（車程約 ${tx.ride}，冬季叫車另抓 10–20 分）</div>` : ''; })()}
                                     ${formatDescWithLinks(ev.desc)}
                                 </div>
                             </div>

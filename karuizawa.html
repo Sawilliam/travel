@@ -1058,37 +1058,7 @@
                 sortDay(d19);
             }
 
-            // 12/20：草莓 → 繪本之森美術館 → 回 BEB5 休息 → 白絲瀑布點燈 → 榆樹街晚餐
-            const d20 = day('12/20');
-            if (d20 && Array.isArray(d20.events)) {
-                const falls = d20.events.find(e => (e.title || '').includes('白絲瀑布') && e.type !== 'transport');
-                d20.events = d20.events.filter(e => !['t5b', 't5c', 't5d'].includes(e.tid)
-                    && !((e.title || '').includes('舊輕井澤') && e.type !== 'transport'));
-                d20.events.push(
-                    { tid: 'v2t5b', time: '11:20', title: '草莓園 → 繪本之森美術館（計程車 約 15–20 分）', type: 'transport', icon: 'fa-car',
-                      desc: '採完請園方幫忙叫車，或先跟司機約好回程時間。', map: '軽井沢絵本の森美術館' },
-                    { time: '11:40', title: '繪本之森美術館／Erz 玩具博物館＋午餐', type: 'activity', icon: 'fa-book-open',
-                      desc: '室內、適合小孩，有聖誕裝飾特展（至 1/11）。12 月 10:00–16:00，週二休館，12 月其他休館日請看官網。兩館共通券較划算，附近找地方吃午餐、取暖。', map: '軽井沢絵本の森美術館' },
-                    { tid: 'v2t5c', time: '14:30', title: '→ 回 BEB5（計程車 約 15–20 分）', type: 'transport', icon: 'fa-car',
-                      desc: '請美術館櫃台幫忙叫車。', map: '星野リゾート BEB5軽井沢' },
-                    { time: '14:50', title: 'BEB5 休息（TAMARIBA／房間）', type: 'hotel', icon: 'fa-bed',
-                      desc: '小孩午睡或在 TAMARIBA 玩桌遊，晚上看點燈前先充電。' },
-                    { tid: 'v2t5d', time: '16:30', title: 'BEB5 → 白絲瀑布（計程車 約 20–25 分）', type: 'transport', icon: 'fa-car',
-                      desc: '請櫃台預約來回計程車，或請司機等候（點燈結束後山區很難叫車）。白糸ハイランドウェイ為收費道路。', map: '白糸の滝 軽井沢' },
-                    { tid: 'v2t5e', time: '18:15', title: '白絲瀑布 → 榆樹街（計程車 約 20–25 分）', type: 'transport', icon: 'fa-car',
-                      desc: '搭預約好的計程車回星野區。', map: 'ハルニレテラス' },
-                    { time: '18:45', title: '榆樹街晚餐', type: 'food', icon: 'fa-utensils',
-                      desc: '在榆樹街吃晚餐，吃完步行回 BEB5。', map: 'ハルニレテラス' }
-                );
-                if (falls) {
-                    falls.time = '17:00';
-                    falls.title = '白絲瀑布（聖誕點燈 17:00–19:00）';
-                    falls.desc = '去年在 12/20–21 有聖誕點燈，今年日期出發前請確認。<br>⚠️ 若 12/20 沒有點燈：改成 14:30 從美術館直接搭車過去白天看，再回 BEB5 休息。<br>冬季步道濕滑、天黑很冷，小孩穿防滑雪靴＋最厚外套。';
-                    if (!d20.events.includes(falls)) d20.events.push(falls);
-                }
-                sortDay(d20);
-                d20.intro = '住：BEB5 輕井澤／類似｜上午採草莓，中午室內的繪本之森美術館，下午回 BEB5 休息，傍晚看白絲瀑布聖誕點燈，晚餐在榆樹街。';
-            }
+            // 12/20：維持原本行程（白絲瀑布點燈預計 12/24，屆時已離開輕井澤）
 
             // 12/21：舊輕井澤改為可選
             const d21 = day('12/21');
@@ -1539,6 +1509,19 @@
             });
         };
 
+        // === v2 的 12/20 若還是「白絲瀑布點燈」排法，換回 v1 原本的 12/20 ===
+        function restoreV2Day20(versions, active, live) {
+            const v1 = active === 'v1' ? live : versions?.v1?.data;
+            const v2 = active === 'v2' ? live : versions?.v2?.data;
+            if (!Array.isArray(v1) || !Array.isArray(v2)) return false;
+            const i2 = v2.findIndex(d => typeof d.date === 'string' && d.date.startsWith('12/20'));
+            const d1 = v1.find(d => typeof d.date === 'string' && d.date.startsWith('12/20'));
+            if (i2 === -1 || !d1) return false;
+            if (!(v2[i2].events || []).some(e => (e.title || '').includes('聖誕點燈'))) return false;
+            v2[i2] = JSON.parse(JSON.stringify(d1));
+            return true;
+        }
+
         // === 切換行程版本（目前版本的修改會先存回該版本） ===
         window.switchItineraryVersion = async function(key) {
             if (!itinVersions || !itinVersions[key] || key === activeItinVersion) return;
@@ -1604,6 +1587,7 @@
                         activeItinVersion = 'v2';
                         needWrite = true;
                     }
+                    if (itinVersions && restoreV2Day20(itinVersions, activeItinVersion, itinerary)) needWrite = true;
                     if (needWrite) {
                         setDoc(docRef, { data: itinerary, versions: itinVersions, activeVersion: activeItinVersion })
                             .catch(e => handleSnapError(e, "Itinerary Versions"));

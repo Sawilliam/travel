@@ -856,7 +856,7 @@
         ];
 
         // === 景點間交通段（依日期插入；雲端行程只自動補一次，之後刪改不會被加回） ===
-        const TRANSPORT_VERSION = 8;
+        const TRANSPORT_VERSION = 9;
         const TRANSPORT_LEGS = [
             { date: "12/16", ev: { tid: "t1a", time: "21:00", title: "羽田 T3 → 機場飯店（步行 約 5–10 分）", type: "transport", icon: "fa-person-walking",
                 desc: "20:20 落地，帶小孩入境＋領行李抓約 40 分。飯店就在機場內，直接步行過去 Check-in，不用再轉車。" } },
@@ -1101,6 +1101,16 @@
                     sortDay(d21);
                     d21.intro = '住：上野｜上午泡蜻蜓之湯，退房後把行李寄放在輕井澤站，空手逛舊輕井澤、吃午餐，下午搭新幹線直達上野。';
                 }
+            }
+            if (v < 9) {
+                // 4 大 3 小：包車訂 Jumbo
+                const d20 = findDay('12/20');
+                if (d20) (d20.events || []).forEach(e => {
+                    if (e.tid === 'c20a' && typeof e.desc === 'string') {
+                        e.desc = e.desc.replace('• 車型：一般計程車坐 4 人，行李或人多選 Jumbo（最多 9 人）',
+                            '• 車型：<b>4 大 3 小 → 訂 Jumbo 計程車（9 人座）</b>，全家一台。一般計程車最多 4 人（3 個小孩算 2 個大人），坐不下。Jumbo 台數少，<b>盡早預約</b>');
+                    }
+                });
             }
             itin.forEach(d => { d._tv = TRANSPORT_VERSION; });
             return true;
@@ -2791,7 +2801,7 @@
                                 <div class="text-sm text-slate-700 bg-sky-50/90 backdrop-blur-md rounded-b-2xl border border-sky-100 border-t-0 px-5 pt-7 pb-5 relative z-0 leading-relaxed shadow-inner">
                                     ${ev.image ? `<img src="${ev.image}" class="w-full h-40 object-cover rounded-xl mb-3 cursor-pointer border border-white shadow-sm" onclick="openLightbox('${ev.image}')">` : ''}
                                     ${spotGuideHtml(ev)}
-                                    ${(() => { const tx = taxiTimeInfo(ev); return tx ? `<div class="mb-2 font-bold text-blue-700">🚕 ${tx.depart} 出發 → 約 ${tx.arrive} 抵達（車程約 ${tx.ride}${/包車/.test(ev.title) ? '' : '，冬季叫車另抓 10–20 分'}）</div>` : ''; })()}
+                                    ${(() => { const tx = taxiTimeInfo(ev); return tx ? `<div class="mb-2 font-bold text-blue-700">🚕 ${tx.depart} 出發 → 約 ${tx.arrive} 抵達（車程約 ${tx.ride}${/包車/.test(ev.title) ? '' : '，冬季叫車另抓 10–20 分'}）</div>${/包車/.test(ev.title) ? '' : '<div class="mb-2 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">👨‍👩‍👧 4 大 3 小：叫 Jumbo 計程車（9 人座），或分 2 台一般計程車（請櫃台叫車時講清楚人數）</div>'}` : ''; })()}
                                     ${formatDescWithLinks(ev.desc)}
                                 </div>
                             </div>

@@ -399,6 +399,11 @@
             </div>
             <div class="p-5 space-y-4">
                 <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1.5">日期</label>
+                    <input type="date" id="day-edit-date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 outline-none focus:ring-2 focus:ring-sky-400 transition-all">
+                    <label class="flex items-center gap-2 mt-2 text-xs text-slate-500 select-none"><input type="checkbox" id="day-edit-shift" class="w-4 h-4 accent-sky-500"> 之後的每一天也依序跟著改</label>
+                </div>
+                <div>
                     <label class="block text-xs font-bold text-slate-500 mb-1.5">當日標題</label>
                     <input type="text" id="day-edit-title" placeholder="如: 輕井澤滑雪 Day 1" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 placeholder-slate-400 outline-none focus:ring-2 focus:ring-sky-400 transition-all">
                 </div>
@@ -851,7 +856,7 @@
         ];
 
         // === 景點間交通段（依日期插入；雲端行程只自動補一次，之後刪改不會被加回） ===
-        const TRANSPORT_VERSION = 7;
+        const TRANSPORT_VERSION = 8;
         const TRANSPORT_LEGS = [
             { date: "12/16", ev: { tid: "t1a", time: "21:00", title: "羽田 T3 → 機場飯店（步行 約 5–10 分）", type: "transport", icon: "fa-person-walking",
                 desc: "20:20 落地，帶小孩入境＋領行李抓約 40 分。飯店就在機場內，直接步行過去 Check-in，不用再轉車。" } },
@@ -1021,6 +1026,80 @@
                     });
                     d22.events.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
                     if (typeof d22.intro === 'string' && !d22.intro.includes('08:00')) d22.intro = d22.intro.replace('全天安排', '06:50 從上野出發，08:00 前排隊，全天安排');
+                }
+            }
+            if (v < 8) {
+                const isChurch = (e) => (e.title || '').includes('高原教會');
+                const sortDay = (d) => d.events.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+                // 高原教會移到 12/20 晚上（BEB5 步行可到）：拿掉 12/17、12/18 的教會與計程車
+                ['12/17', '12/18'].forEach(date => {
+                    const d = findDay(date);
+                    if (!d || !Array.isArray(d.events)) return;
+                    d.events = d.events.filter(e => !isChurch(e));
+                    if (typeof d.intro === 'string') d.intro = d.intro.replace('，晚上視活動安排高原教會', '，晚上早點休息').replace('，晚上保留高原教會備案', '');
+                });
+                // 12/20：包車 草莓園 → 榆樹街午餐 → 白絲瀑布 → 回 BEB5 休息 → 晚上步行去高原教會
+                const d20 = findDay('12/20');
+                if (d20 && Array.isArray(d20.events)) {
+                    const keep = (kw, fallback) => Object.assign({}, d20.events.find(e => e.type !== 'transport' && (e.title || '').includes(kw)) || fallback);
+                    const berry = keep('採草莓', { title: '輕井澤採草莓', type: 'activity', icon: 'fa-star', desc: '', map: '軽井沢ガーデンファーム' });
+                    berry.time = '10:00';
+                    const falls = keep('白絲瀑布', { title: '白絲瀑布', type: 'activity', icon: 'fa-water', map: '白糸の滝 軽井沢' });
+                    falls.time = '13:15';
+                    falls.desc = '停留約 45–60 分，拍照、走步道。天冷小孩容易累，看完就走。';
+                    d20.events = [
+                        { tid: 'c20a', time: '09:30', title: '包車出發：BEB5 → 輕井澤 Garden Farm（約 20 分）', type: 'transport', icon: 'fa-van-shuttle',
+                          desc: '🚐 <b>建議包車約 09:30–14:45（5–6 小時）</b>，一路從草莓園、午餐、白絲瀑布到回 BEB5，司機會等，不用在郊區和山上叫車。<br>• 預約：請 BEB5 櫃台代訂，或在 VELTRA 等平台訂「輕井澤觀光包車」<br>• 車型：一般計程車坐 4 人，行李或人多選 Jumbo（最多 9 人）<br>• 兒童座椅：日本計程車不強制，要的話預約時先問<br>• 費用：依時數計價，收費道路費另計，出發前先問清楚總價', map: '軽井沢ガーデンファーム' },
+                        berry,
+                        { tid: 'c20b', time: '11:20', title: '包車：草莓園 → 榆樹街（約 20 分）', type: 'transport', icon: 'fa-van-shuttle',
+                          desc: '回星野區吃午餐，司機在停車場等候。', map: 'ハルニレテラス' },
+                        { time: '11:45', title: '榆樹街午餐', type: 'food', icon: 'fa-utensils',
+                          desc: '推薦川上庵（蕎麥麵）、村民食堂（定食）。中午人多，11:45 前到比較不用排。', map: 'ハルニレテラス' },
+                        { tid: 'c20c', time: '12:50', title: '包車：榆樹街 → 白絲瀑布（約 20–25 分）', type: 'transport', icon: 'fa-van-shuttle',
+                          desc: '走收費道路「白糸ハイランドウェイ」上山。', map: '白糸の滝 軽井沢' },
+                        falls,
+                        { tid: 'c20d', time: '14:15', title: '包車：白絲瀑布 → 回 BEB5（約 20–25 分）｜包車結束', type: 'transport', icon: 'fa-van-shuttle',
+                          desc: '回 BEB5 結束包車。', map: '星野リゾート BEB5軽井沢' },
+                        { time: '14:45', title: '回 BEB5 休息', type: 'hotel', icon: 'fa-bed',
+                          desc: '小孩午睡、大人在 TAMARIBA 喝咖啡，晚上要去教會，先充電。' },
+                        { time: '18:00', title: '星野區晚餐', type: 'food', icon: 'fa-utensils',
+                          desc: '榆樹街或 BEB5 附近吃晚餐，吃完直接走去教會。', map: 'ハルニレテラス' },
+                        { tid: 'c20e', time: '19:15', title: '→ 輕井澤高原教會（步行 約 10–15 分）', type: 'transport', icon: 'fa-person-walking',
+                          desc: '從星野區走過去，晚上路面可能結冰，帶手電筒或用手機照明。小孩走不動可請櫃台叫車。', map: '軽井沢高原教会' },
+                        { time: '19:30', title: '輕井澤高原教會｜星降る森のクリスマス', type: 'activity', icon: 'fa-star',
+                          desc: '森林裡的燈籠蠟燭夜。去年 19:30–21:30，今年時間出發前再確認。看完走回 BEB5。', map: '軽井沢高原教会' }
+                    ];
+                    d20.intro = '住：BEB5 輕井澤／類似｜包車：上午採草莓、榆樹街午餐、下午白絲瀑布，回 BEB5 休息，晚上步行去高原教會的聖誕燭光夜。';
+                }
+                // 12/21：泡湯（10:00 開）→ 退房帶行李到車站寄放 → 舊輕井澤 → 回車站
+                const d21 = findDay('12/21');
+                if (d21 && Array.isArray(d21.events)) {
+                    const keep = (kw, fallback) => Object.assign({}, d21.events.find(e => e.type !== 'transport' && (e.title || '').includes(kw)) || fallback);
+                    const onsen = keep('蜻蜓之湯', { title: '星野蜻蜓之湯（白天泡／第 2 次）', type: 'activity', icon: 'fa-spa', desc: '', map: '星野温泉 トンボの湯' });
+                    onsen.time = '10:00';
+                    const shop = keep('舊輕井澤', { title: '舊輕井澤補逛＆午餐', type: 'shopping', icon: 'fa-store', map: '旧軽井沢銀座通り' });
+                    shop.time = '11:45';
+                    shop.title = '舊輕井澤補逛＆午餐';
+                    shop.desc = '空手輕鬆逛：補買果醬、伴手禮，在舊輕井澤吃午餐。';
+                    const train = d21.events.find(e => e.type === 'transport' && /北陸新幹線|あさま/.test(e.title || ''));
+                    d21.events = [
+                        { tid: 'c21a', time: '09:45', title: 'BEB5 退房 → 蜻蜓之湯（步行 約 5 分）', type: 'transport', icon: 'fa-person-walking',
+                          desc: '先辦退房、行李寄放在 BEB5 櫃台再去泡湯（蜻蜓之湯 10:00 才開）。', map: '星野温泉 トンボの湯' },
+                        onsen,
+                        { tid: 'c21b', time: '11:00', title: '回 BEB5 取行李 → 輕井澤站（計程車 約 15 分）', type: 'transport', icon: 'fa-car',
+                          desc: '請 BEB5 櫃台先叫好車，帶著行李直接到輕井澤站。', map: '軽井沢駅' },
+                        { time: '11:20', title: '輕井澤站寄放行李', type: 'transport', icon: 'fa-suitcase-rolling',
+                          desc: '放站內的投幣置物櫃。大型櫃數量有限、容易滿，滿了可以問站內的觀光案內所有沒有行李寄放服務。', map: '軽井沢駅' },
+                        { tid: 'c21c', time: '11:35', title: '輕井澤站 → 舊輕井澤（計程車 約 5 分）', type: 'transport', icon: 'fa-car',
+                          desc: '北口搭計程車約 5 分，也可搭巴士（約 4 分）或步行約 20–25 分。', map: '旧軽井沢銀座通り' },
+                        shop,
+                        { tid: 'c21d', time: '14:00', title: '舊輕井澤 → 輕井澤站（計程車 約 5 分）', type: 'transport', icon: 'fa-car',
+                          desc: '也可搭巴士回車站。', map: '軽井沢駅' },
+                        { time: '14:15', title: '取行李＆買鐵路便當', type: 'shopping', icon: 'fa-suitcase-rolling',
+                          desc: '取出寄放的行李，在站內補買伴手禮、便當，上廁所後再進月台。', map: '軽井沢駅' }
+                    ].concat(train ? [train] : []);
+                    sortDay(d21);
+                    d21.intro = '住：上野｜上午泡蜻蜓之湯，退房後把行李寄放在輕井澤站，空手逛舊輕井澤、吃午餐，下午搭新幹線直達上野。';
                 }
             }
             itin.forEach(d => { d._tv = TRANSPORT_VERSION; });
@@ -1514,6 +1593,7 @@
                     setDoc(docRef, { data: defaultItinerary }).catch(e => handleSnapError(e, "Itinerary Init")); 
                 }
                 localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary));
+                syncTripStart();
                 const syncIcon = document.getElementById('sync-icon'); 
                 if(syncIcon) syncIcon.className = 'fa-solid fa-cloud text-sky-500 text-xs ml-1';
                 
@@ -1856,10 +1936,33 @@
             if (dayData) { 
                 document.getElementById('day-edit-title').value = dayData.title || ''; 
                 document.getElementById('day-edit-intro').value = dayData.intro || ''; 
+                document.getElementById('day-edit-date').value = parseDayDate(dayData.date) || '';
+                document.getElementById('day-edit-shift').checked = false;
                 showModal('day-edit-modal'); 
             } 
         };
         
+        // === 日期工具：「12/16 (三)」⇄「2026-12-16」 ===
+        const WEEK_ZH = ['日', '一', '二', '三', '四', '五', '六'];
+        function parseDayDate(str) {
+            const m = (str || '').match(/^(\d{1,2})\/(\d{1,2})/);
+            if (!m) return null;
+            const startY = parseInt(tripData.startDate.slice(0, 4), 10), startM = parseInt(tripData.startDate.slice(5, 7), 10);
+            const mo = parseInt(m[1], 10);
+            const y = mo < startM - 6 ? startY + 1 : startY; // 跨年（例如 12 月出發、1 月回來）
+            return `${y}-${String(mo).padStart(2, '0')}-${String(parseInt(m[2], 10)).padStart(2, '0')}`;
+        }
+        function formatDayDate(iso, addDays = 0) {
+            const d = new Date(iso + 'T12:00:00');
+            d.setDate(d.getDate() + addDays);
+            return `${d.getMonth() + 1}/${d.getDate()} (${WEEK_ZH[d.getDay()]})`;
+        }
+        // 出發日跟著第 1 天的日期走（倒數、天氣、自動跳到今天都會用到）
+        function syncTripStart() {
+            const s = parseDayDate(itinerary[0]?.date);
+            if (s && s !== tripData.startDate) { tripData.startDate = s; localStorage.removeItem('jp1216WeatherCache_v2'); }
+        }
+
         window.closeDayEditModal = function() { 
             hideModal('day-edit-modal'); 
             setTimeout(() => { editingDay = null; }, 300); 
@@ -1873,6 +1976,14 @@
             if (dayData) { 
                 dayData.title = title || `Day ${editingDay}`; 
                 dayData.intro = intro; 
+                const dateVal = document.getElementById('day-edit-date').value;
+                if (dateVal) {
+                    dayData.date = formatDayDate(dateVal);
+                    if (document.getElementById('day-edit-shift').checked) {
+                        itinerary.forEach(d => { if (d.day > editingDay) d.date = formatDayDate(dateVal, d.day - editingDay); });
+                    }
+                    syncTripStart();
+                }
                 localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary)); 
                 window.closeDayEditModal(); 
                 renderItinerary(document.getElementById('app-content'), false, false); 
@@ -2556,9 +2667,30 @@
             </div>
         `;
 
+        // === 景點介紹：依標題關鍵字顯示在「詳細」最上方（不寫進資料，之後改行程也會跟著顯示） ===
+        const SPOT_GUIDE = [
+            { keys: ['雪上樂園', '玩雪'], html: '輕井澤王子大飯店滑雪場就在輕井澤站南口旁，11 月初就靠人工雪開放，是從東京出發最近的雪場之一。兒童區可以玩雪盆、雪橇、堆雪人，不會滑雪也能玩。雪衣、雪靴可在雪場租借，小孩尺寸有限，手套建議自備。' },
+            { keys: ['滑雪課'], html: '王子滑雪場有滑雪學校，兒童課程要事先預約，學齡前多半是一對一或小班制（年齡限制與時段以官網為準）。上課前 30–40 分到，留時間換雪衣、租雪具、上廁所。' },
+            { keys: ['Outlet'], html: '輕井澤王子購物廣場：車站南口旁的大型 Outlet，約 240 家店，分成好幾區，中間有草坪和池塘。很多店可退稅（記得帶護照）。冬季營業時間以官網為準。<br>✨ 冬季點燈約 17:00–22:00（往年 11 月～隔年 3 月）。' },
+            { keys: ['高原教會'], html: '1921 年成立的木造教會，在星野區的森林裡。12 月有「<b>星降る森のクリスマス</b>」（2026/11/29–12/25），森林裡擺滿燈籠蠟燭，晚上最有氣氛；去年時間是 19:30–21:30。BEB5 房客不需預約，但出發前仍請確認官網。<br>旁邊的「石の教会 內村鑑三記念堂」是石頭和玻璃蓋的教會，可以順道看。戶外很冷，小孩穿最厚的。' },
+            { keys: ['蜻蜓之湯'], html: '星野溫泉的日歸溫泉，有森林景色的露天風呂。<br>⏰ 10:00–22:00（最後入場 21:15）<br>💴 12–3 月：大人 ¥1,350、小孩（3 歲～小學生）¥800（BEB5 房客有折扣）<br>毛巾可現場租。小孩泡完記得吹乾頭髮再出門。' },
+            { keys: ['榆樹街'], html: '榆樹街小鎮（ハルニレテラス）：沿著湯川的木棧道，串起十幾家餐廳和小店。推薦丸山咖啡、川上庵（蕎麥麵）、村民食堂。冬天晚上有點燈。棧道晚上可能結冰，注意腳下。' },
+            { keys: ['採草莓'], html: '輕井澤 Garden Farm 在發地地區，冬春營業 10:00–15:00、週二公休，要先預約時段。採完可在直營店買「草莓爆米花」當伴手禮。<br>🚗 給司機：導航請搜尋旁邊的「三井の森軽井沢カントリー倶楽部」，直接用地址搜尋可能會導到別的農地。' },
+            { keys: ['白絲瀑布'], html: '高約 3 公尺、寬約 70 公尺，地下水從岩壁一整排滲出來，看起來像白色絲線的簾子。停車場走到瀑布約 5 分鐘。要經過收費道路「白糸ハイランドウェイ」。冬天步道濕滑，小孩穿防滑雪靴。<br>（今年點燈預計在 12/24，我們看不到。）' },
+            { keys: ['舊輕井澤'], html: '舊輕井澤銀座通り是輕井澤最熱鬧的老街。必逛：澤屋（果醬）、淺野屋（麵包，限定卡士達可頌只在舊道本店）、ミカド珈琲（摩卡霜淇淋）。冬天很多店縮短營業或休業，平日更明顯，建議中午前後逛。' },
+            { keys: ['入住 BEB5'], html: 'BEB5 輕井澤：星野集團的休閒飯店，就在星野區入口，走路可到蜻蜓之湯、榆樹街。24 小時開放的公共空間「TAMARIBA」可以坐著喝飲料、免費借桌遊。Check-in 15:00／Check-out 11:00。' },
+            { keys: ['KidZania'], html: 'KidZania 東京：小孩在仿真城市裡體驗上百種職業（消防員、醫生、壽司師傅等），賺「KidZo」貨幣。熱門職業一入場就會被預約滿，入場後先衝最想玩的。' },
+            { keys: ['LaLaport'], html: 'Urban Dock LaLaport 豐洲：海邊的大型購物中心，KidZania 就在裡面。有美食街、童裝和玩具店，戶外可以看到海和船。' }
+        ];
+        function spotGuideHtml(ev) {
+            if (!ev || ev.type === 'transport') return '';
+            const g = SPOT_GUIDE.find(s => s.keys.some(k => (ev.title || '').includes(k)));
+            return g ? `<div class="mb-3 bg-white/80 border border-sky-200 rounded-xl px-3 py-2.5 text-slate-700"><div class="text-xs font-bold text-sky-700 mb-1"><i class="fa-solid fa-book-open mr-1"></i>景點介紹</div>${g.html}</div>` : '';
+        }
+
         // 計程車段：依出發時間＋標題中的「約 X–Y 分」推算抵達時間
         function taxiTimeInfo(ev) {
-            if (!ev || !/計程車/.test(ev.title || '')) return null;
+            if (!ev || !/計程車|包車/.test(ev.title || '')) return null;
             const m = (ev.title || '').match(/約\s*(\d+)\s*(?:[–~\-－]\s*(\d+))?\s*分/);
             const t = (ev.time || '').match(/^(\d{1,2}):(\d{2})$/);
             if (!m || !t) return null;
@@ -2658,7 +2790,8 @@
                             <div class="expand-inner">
                                 <div class="text-sm text-slate-700 bg-sky-50/90 backdrop-blur-md rounded-b-2xl border border-sky-100 border-t-0 px-5 pt-7 pb-5 relative z-0 leading-relaxed shadow-inner">
                                     ${ev.image ? `<img src="${ev.image}" class="w-full h-40 object-cover rounded-xl mb-3 cursor-pointer border border-white shadow-sm" onclick="openLightbox('${ev.image}')">` : ''}
-                                    ${(() => { const tx = taxiTimeInfo(ev); return tx ? `<div class="mb-2 font-bold text-blue-700">🚕 ${tx.depart} 出發 → 約 ${tx.arrive} 抵達（車程約 ${tx.ride}，冬季叫車另抓 10–20 分）</div>` : ''; })()}
+                                    ${spotGuideHtml(ev)}
+                                    ${(() => { const tx = taxiTimeInfo(ev); return tx ? `<div class="mb-2 font-bold text-blue-700">🚕 ${tx.depart} 出發 → 約 ${tx.arrive} 抵達（車程約 ${tx.ride}${/包車/.test(ev.title) ? '' : '，冬季叫車另抓 10–20 分'}）</div>` : ''; })()}
                                     ${formatDescWithLinks(ev.desc)}
                                 </div>
                             </div>

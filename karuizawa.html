@@ -106,7 +106,11 @@
             background-size: 100% 30px; 
             line-height: 30px; 
             color: #1e293b; 
+            background-attachment: local;
+            min-height: 180px;
         }
+        textarea.note-area { overflow: hidden; padding: 0; }
+        .note-view { white-space: pre-wrap; word-break: break-word; cursor: text; }
 
         input[type=number]::-webkit-inner-spin-button, 
         input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -2528,7 +2532,41 @@
             } 
         };
         
-        window.saveNote = function(el) { localStorage.setItem('jp1216TripNotes', el.value); }; 
+        window.saveNote = function(el) { localStorage.setItem('jp1216TripNotes', el.value); autoGrowNote(el); }; 
+        function autoGrowNote(el) {
+            el.style.height = 'auto';
+            el.style.height = Math.max(180, Math.ceil(el.scrollHeight / 30) * 30) + 'px';
+        }
+        function renderNoteView() {
+            const view = document.getElementById('user-notes-view');
+            if (!view) return;
+            const text = localStorage.getItem('jp1216TripNotes') || '';
+            if (!text.trim()) { view.innerHTML = '<span class="text-slate-400">點這裡輸入隨手筆記或靈感...（貼上網址會變成可點的連結）</span>'; return; }
+            const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            view.innerHTML = text.split(/(https?:\/\/[^\s]+)/g).map((part, i) => {
+                if (i % 2 === 0) return esc(part);
+                let href; try { href = encodeURI(decodeURI(part)); } catch (e) { href = encodeURI(part); } href = href.replace(/'/g, '%27');
+                return `<a href="javascript:void(0)" onclick="openSafeLink('${href}'); event.stopPropagation();" class="text-sky-600 font-semibold underline break-all">${esc(part)}</a>`;
+            }).join('');
+        }
+        window.toggleNoteEdit = function(forceEdit) {
+            const ta = document.getElementById('user-notes');
+            const view = document.getElementById('user-notes-view');
+            const btn = document.getElementById('note-toggle-btn');
+            if (!ta || !view) return;
+            const toEdit = forceEdit === true || ta.classList.contains('hidden');
+            if (toEdit) {
+                view.classList.add('hidden'); ta.classList.remove('hidden');
+                autoGrowNote(ta); ta.focus();
+                btn.innerHTML = '<i class="fa-solid fa-check mr-1"></i>完成';
+                btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-white border border-sky-500 transition-colors';
+            } else {
+                renderNoteView();
+                ta.classList.add('hidden'); view.classList.remove('hidden');
+                btn.innerHTML = '<i class="fa-solid fa-pen mr-1"></i>編輯';
+                btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 transition-colors';
+            }
+        };
         window.saveCheck = function(id) { localStorage.setItem(id, document.getElementById(id).checked); };
         
         window.copyText = function(text, label) { 
@@ -3342,16 +3380,21 @@
                     </div>
                     
                     <div class="content-card p-5 rounded-2xl mb-6 relative z-10">
-                        <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            <div class="bg-orange-50 border border-orange-200 text-orange-500 w-8 h-8 flex items-center justify-center rounded-lg"><i class="fa-solid fa-pen-nib"></i></div> 旅行筆記
-                        </h3>
-                        <textarea id="user-notes" class="w-full note-area outline-none resize-none bg-transparent text-sm placeholder-slate-400" rows="6" placeholder="輸入隨手筆記或靈感..." oninput="saveNote(this)"></textarea>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                                <div class="bg-orange-50 border border-orange-200 text-orange-500 w-8 h-8 flex items-center justify-center rounded-lg"><i class="fa-solid fa-pen-nib"></i></div> 旅行筆記
+                            </h3>
+                            <button id="note-toggle-btn" onclick="toggleNoteEdit()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 transition-colors"><i class="fa-solid fa-pen mr-1"></i>編輯</button>
+                        </div>
+                        <div id="user-notes-view" class="note-area note-view text-sm" onclick="if(event.target.tagName!=='A') toggleNoteEdit(true)"></div>
+                        <textarea id="user-notes" class="hidden w-full note-area outline-none resize-none bg-transparent text-sm placeholder-slate-400" placeholder="輸入隨手筆記或靈感...（貼上網址會變成可點的連結）" oninput="saveNote(this)"></textarea>
                     </div>
                 </div>
             `;
             
-            const savedNote = localStorage.getItem('jp1216TripNotes'); 
-            if(savedNote && document.getElementById('user-notes')) document.getElementById('user-notes').value = savedNote;
+            const savedNote = localStorage.getItem('jp1216TripNotes') || ''; 
+            if (document.getElementById('user-notes')) document.getElementById('user-notes').value = savedNote;
+            renderNoteView();
         }
 
         function renderChecklist(container) {

@@ -296,6 +296,10 @@
                     </div>
                 </div>
                 <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1.5">日期（可搬到別天）</label>
+                    <select id="edit-day" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 outline-none focus:ring-2 focus:ring-sky-400 transition-all"></select>
+                </div>
+                <div>
                     <label class="block text-xs font-bold text-slate-500 mb-1.5">分類顏色</label>
                     <div class="flex gap-2 overflow-x-auto hide-scrollbar py-2 px-1 -mx-1" id="edit-type-container"></div>
                 </div>
@@ -547,19 +551,19 @@
             <button onclick="switchTab('home')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-sky-600 transition-all active:scale-95" data-tab="home">
                 <i class="fa-solid fa-house text-xl mb-1"></i><span class="text-[10px] font-bold">首頁</span>
             </button>
-            <button onclick="switchTab('itinerary')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95 hover:text-slate-700" data-tab="itinerary">
+            <button onclick="switchTab('itinerary')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95" data-tab="itinerary">
                 <i class="fa-solid fa-list-ul text-xl mb-1"></i><span class="text-[10px] font-bold">行程</span>
             </button>
-            <button onclick="switchTab('tools')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95 hover:text-slate-700" data-tab="tools">
+            <button onclick="switchTab('tools')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95" data-tab="tools">
                 <i class="fa-solid fa-toolbox text-xl mb-1"></i><span class="text-[10px] font-bold">工具</span>
             </button>
-            <button onclick="switchTab('memo')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95 hover:text-slate-700" data-tab="memo">
+            <button onclick="switchTab('memo')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95" data-tab="memo">
                 <i class="fa-solid fa-note-sticky text-xl mb-1"></i><span class="text-[10px] font-bold">備忘</span>
             </button>
-            <button onclick="switchTab('expense')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95 hover:text-slate-700" data-tab="expense">
+            <button onclick="switchTab('expense')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95" data-tab="expense">
                 <i class="fa-solid fa-wallet text-xl mb-1"></i><span class="text-[10px] font-bold">記帳</span>
             </button>
-            <button onclick="switchTab('checklist')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95 hover:text-slate-700" data-tab="checklist">
+            <button onclick="switchTab('checklist')" class="nav-btn w-full h-full flex flex-col items-center justify-center text-slate-400 transition-all active:scale-95" data-tab="checklist">
                 <i class="fa-solid fa-suitcase-rolling text-xl mb-1"></i><span class="text-[10px] font-bold">準備</span>
             </button>
         </div>
@@ -1206,7 +1210,7 @@
         const TYPE_OPTIONS = [
             { id: 'activity', colorClass: 'bg-sky-50 text-sky-700 border-sky-200', name: '景點' },
             { id: 'food', colorClass: 'bg-orange-50 text-orange-700 border-orange-200', name: '餐飲' },
-            { id: 'transport', colorClass: 'bg-blue-50 text-blue-700 border-blue-200', name: '交通' },
+            { id: 'transport', colorClass: 'bg-slate-100 text-slate-600 border-slate-300', name: '交通' },
             { id: 'shopping', colorClass: 'bg-emerald-50 text-emerald-700 border-emerald-200', name: '購物' },
             { id: 'hotel', colorClass: 'bg-indigo-50 text-indigo-700 border-indigo-200', name: '住宿' }
         ];
@@ -1465,7 +1469,13 @@
             document.getElementById('app-content').classList.remove('hidden');
             document.getElementById('bottom-nav').classList.remove('hidden');
 
-            if (!activeTab) { switchTab('home'); }
+            if (!activeTab) {
+                const savedTab = sessionStorage.getItem('jp1216Tab');
+                const savedDay = parseInt(sessionStorage.getItem('jp1216Day'), 10);
+                if (savedDay) { activeDay = savedDay; hasAutoSwitchedToToday = true; }
+                const validTabs = ['home', 'itinerary', 'tools', 'memo', 'expense', 'checklist'];
+                switchTab(validTabs.includes(savedTab) ? savedTab : 'home');
+            }
             if (!isAppInitialized && db && auth?.currentUser) {
                 startRealtimeListeners();
                 isAppInitialized = true;
@@ -1805,12 +1815,13 @@
             }
             
             activeTab = tab;
+            sessionStorage.setItem('jp1216Tab', tab);
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 if(btn.dataset.tab === tab) {
                     btn.classList.add('text-sky-600');
-                    btn.classList.remove('text-slate-400', 'hover:text-slate-700');
+                    btn.classList.remove('text-slate-400');
                 } else {
-                    btn.classList.add('text-slate-400', 'hover:text-slate-700');
+                    btn.classList.add('text-slate-400');
                     btn.classList.remove('text-sky-600');
                 }
             });
@@ -1839,6 +1850,7 @@
                     }
                     hasAutoSwitchedToToday = true;
                 }
+                sessionStorage.setItem('jp1216Day', activeDay);
                 iconWrapper.innerHTML = ''; 
                 headerText.innerText = '詳細行程';
                 
@@ -1882,6 +1894,7 @@
             const scrollLeft = dayNav ? dayNav.scrollLeft : 0; 
             
             activeDay = parseInt(day, 10); 
+            sessionStorage.setItem('jp1216Day', activeDay);
             renderItinerary(document.getElementById('app-content'), false, false); 
             
             const newDayNav = document.getElementById('day-nav'); 
@@ -2037,6 +2050,12 @@
             }, 50); 
         };
 
+        function fillEditDayOptions(day) {
+            const sel = document.getElementById('edit-day');
+            if (!sel) return;
+            sel.innerHTML = itinerary.map(d => `<option value="${d.day}" ${Number(d.day) === Number(day) ? 'selected' : ''}>${d.date}（Day ${d.day}）</option>`).join('');
+        }
+
         window.openEditModal = function(day, index) { 
             editingMode = 'edit'; 
             editingEvent = { day, index }; 
@@ -2058,6 +2077,7 @@
             const scrollContainer = document.getElementById('edit-form-scroll'); 
             if(scrollContainer) scrollContainer.scrollTop = 0; 
             
+            fillEditDayOptions(day);
             renderPickers(ev.type, ev.icon); 
             showModal('edit-modal'); 
         };
@@ -2081,6 +2101,7 @@
             const scrollContainer = document.getElementById('edit-form-scroll'); 
             if(scrollContainer) scrollContainer.scrollTop = 0; 
             
+            fillEditDayOptions(day);
             renderPickers('activity', 'fa-person-skiing'); 
             showModal('edit-modal'); 
         };
@@ -2100,6 +2121,9 @@
             let imageVal = document.getElementById('edit-image-url').value.trim();
             
             const dayData = itinerary.find(d => d.day === editingEvent.day); 
+            const targetDayNum = parseInt(document.getElementById('edit-day')?.value, 10) || editingEvent.day;
+            const targetDay = itinerary.find(d => Number(d.day) === targetDayNum) || dayData;
+            let movedTo = null;
             if (dayData) { 
                 if (editingMode === 'edit' && dayData.events[editingEvent.index]) { 
                     dayData.events[editingEvent.index].time = time; 
@@ -2117,6 +2141,12 @@
                     if(imageVal) dayData.events[editingEvent.index].image = imageVal;
                     else delete dayData.events[editingEvent.index].image;
 
+                    if (targetDay !== dayData) {
+                        const [movedEv] = dayData.events.splice(editingEvent.index, 1);
+                        targetDay.events.push(movedEv);
+                        movedTo = targetDay;
+                    }
+
                 } else if (editingMode === 'add') { 
                     const newEvent = { 
                         time: time || '00:00', 
@@ -2129,9 +2159,12 @@
                     if(bookedVal) newEvent.booked = true; 
                     if(imageVal) newEvent.image = imageVal;
 
-                    dayData.events.push(newEvent); 
+                    targetDay.events.push(newEvent); 
+                    if (targetDay !== dayData) movedTo = targetDay;
                 } 
                 dayData.events.sort((a, b) => (a.time || '').localeCompare(b.time || '')); 
+                targetDay.events.sort((a, b) => (a.time || '').localeCompare(b.time || '')); 
+                if (movedTo) showToast(`已放到 ${movedTo.date}`);
                 localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary)); 
                 window.closeEditModal(); 
                 renderItinerary(document.getElementById('app-content'), false, false); 
@@ -2660,7 +2693,7 @@
                             <div class="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-500 mb-1 border border-emerald-100"><i class="fa-solid fa-calculator text-xl"></i></div>
                             <span class="text-xs font-bold whitespace-nowrap text-slate-700">匯率換算</span>
                         </button>
-                        <button onclick="openSafeLink('https://www.google.com/maps/search/?api=1&query=%E8%BB%BD%E4%BA%95%E6%B2%A2%E3%83%97%E3%83%AA%E3%83%B3%E3%82%B9%E3%83%9B%E3%83%86%E3%83%AB%E3%82%B9%E3%82%AD%E3%83%BC%E5%A0%B4')" class="content-card p-4 rounded-2xl flex flex-col items-center justify-center gap-2 active:scale-95 transition-transform">
+                        <button onclick="openSafeLink('https://www.princehotels.com/zh-hant/ski/karuizawa/mountain_map.pdf')" class="content-card p-4 rounded-2xl flex flex-col items-center justify-center gap-2 active:scale-95 transition-transform">
                             <div class="w-10 h-10 rounded-full bg-sky-50 flex items-center justify-center text-sky-500 mb-1 border border-sky-100"><i class="fa-solid fa-map-location-dot text-xl"></i></div>
                             <span class="text-xs font-bold whitespace-nowrap text-slate-700">雪場地圖</span>
                         </button>
@@ -2754,7 +2787,7 @@
             data.events.forEach((ev, idx) => {
                 let iconColor = 'bg-sky-50 text-sky-600 border border-sky-200';
                 if (ev.type === 'food') iconColor = ev.booked ? 'bg-orange-500 text-white shadow-md border-transparent' : 'bg-orange-50 text-orange-500 border border-orange-200';
-                else if (ev.type === 'transport') iconColor = ev.booked ? 'bg-blue-500 text-white shadow-md border-transparent' : 'bg-blue-50 text-blue-500 border border-blue-200';
+                else if (ev.type === 'transport') iconColor = ev.booked ? 'bg-slate-600 text-white shadow-md border-transparent' : 'bg-slate-100 text-slate-500 border border-slate-300';
                 else if (ev.type === 'shopping') iconColor = ev.booked ? 'bg-emerald-500 text-white shadow-md border-transparent' : 'bg-emerald-50 text-emerald-600 border border-emerald-200';
                 else if (ev.type === 'hotel') iconColor = ev.booked ? 'bg-indigo-500 text-white shadow-md border-transparent' : 'bg-indigo-50 text-indigo-600 border border-indigo-200';
                 else iconColor = ev.booked ? 'bg-sky-500 text-white shadow-md border-transparent' : 'bg-sky-50 text-sky-600 border border-sky-200';
@@ -2786,7 +2819,7 @@
                                                 <button onclick="openEditModal(${data.day}, ${idx})" class="text-slate-300 hover:text-sky-500 transition-colors p-1 flex-shrink-0"><i class="fa-solid fa-pen text-sm"></i></button>
                                             </h3>
                                             ${ev.booked ? '<span class="inline-block mt-1.5 text-[10px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">已預訂</span>' : ''}
-                                            ${(() => { const tx = taxiTimeInfo(ev); return tx ? `<span class="inline-block mt-1.5 text-[11px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200"><i class="fa-solid fa-taxi mr-1"></i>${tx.depart} 出發 → 約 ${tx.arrive} 抵達</span>` : ''; })()}
+                                            ${(() => { const tx = taxiTimeInfo(ev); return tx ? `<span class="inline-block mt-1.5 text-[11px] text-slate-700 font-bold bg-slate-100 px-2 py-0.5 rounded-md border border-slate-300"><i class="fa-solid fa-taxi mr-1"></i>${tx.depart} 出發 → 約 ${tx.arrive} 抵達</span>` : ''; })()}
                                         </div>
                                     </div>
                                     <div class="flex gap-2 mt-3 pt-3 border-t border-slate-100">
@@ -2801,7 +2834,7 @@
                                 <div class="text-sm text-slate-700 bg-sky-50/90 backdrop-blur-md rounded-b-2xl border border-sky-100 border-t-0 px-5 pt-7 pb-5 relative z-0 leading-relaxed shadow-inner">
                                     ${ev.image ? `<img src="${ev.image}" class="w-full h-40 object-cover rounded-xl mb-3 cursor-pointer border border-white shadow-sm" onclick="openLightbox('${ev.image}')">` : ''}
                                     ${spotGuideHtml(ev)}
-                                    ${(() => { const tx = taxiTimeInfo(ev); return tx ? `<div class="mb-2 font-bold text-blue-700">🚕 ${tx.depart} 出發 → 約 ${tx.arrive} 抵達（車程約 ${tx.ride}${/包車/.test(ev.title) ? '' : '，冬季叫車另抓 10–20 分'}）</div>${/包車/.test(ev.title) ? '' : '<div class="mb-2 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">👨‍👩‍👧 4 大 3 小：叫 Jumbo 計程車（9 人座），或分 2 台一般計程車（請櫃台叫車時講清楚人數）</div>'}` : ''; })()}
+                                    ${(() => { const tx = taxiTimeInfo(ev); return tx ? `<div class="mb-2 font-bold text-slate-700">🚕 ${tx.depart} 出發 → 約 ${tx.arrive} 抵達（車程約 ${tx.ride}${/包車/.test(ev.title) ? '' : '，冬季叫車另抓 10–20 分'}）</div>${/包車/.test(ev.title) ? '' : '<div class="mb-2 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">👨‍👩‍👧 4 大 3 小：叫 Jumbo 計程車（9 人座），或分 2 台一般計程車（請櫃台叫車時講清楚人數）</div>'}` : ''; })()}
                                     ${formatDescWithLinks(ev.desc)}
                                 </div>
                             </div>

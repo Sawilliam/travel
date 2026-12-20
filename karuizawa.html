@@ -210,8 +210,8 @@
                 </h1>
             </div>
             <div class="flex items-center gap-2.5">
-                <button onclick="openInviteModal()" class="w-9 h-9 rounded-full bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center hover:bg-sky-100 transition-colors shadow-sm" title="權限管理">
-                    <i class="fa-solid fa-user-shield text-sm"></i>
+                <button onclick="openInviteModal()" class="w-9 h-9 rounded-full bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center hover:bg-sky-100 transition-colors shadow-sm" title="分帳成員">
+                    <i class="fa-solid fa-users text-sm"></i>
                 </button>
                 <button onclick="logout()" title="登出" class="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors shadow-sm">
                     <i class="fa-solid fa-arrow-right-from-bracket text-sm"></i>
@@ -225,32 +225,25 @@
     <!-- Content 主內容區 -->
     <div id="app-content" class="max-w-md mx-auto p-5 relative z-10 hidden"></div>
 
-    <!-- 邀請與權限管理 Modal -->
+    <!-- 分帳成員 Modal -->
     <div id="invite-modal" class="fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-[200] hidden items-center justify-center p-4 opacity-0 transition-opacity duration-300">
         <div class="bg-white/95 backdrop-blur-xl border border-sky-100 rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl scale-95 transition-transform duration-300 transform text-slate-800" id="invite-modal-content">
             <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-sky-50/70">
                 <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
-                    <i class="fa-solid fa-user-shield text-sky-500"></i> <span>行程權限管理</span>
+                    <i class="fa-solid fa-users text-sky-500"></i> <span>分帳成員</span>
                 </h3>
                 <button onclick="closeInviteModal()" class="w-8 h-8 rounded-full bg-white text-slate-500 border border-slate-200 flex items-center justify-center hover:bg-slate-100 active:scale-95 transition-all">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
             <div class="p-6">
-                <h4 class="text-xs font-bold text-slate-500 mb-3 flex items-center gap-2"><i class="fa-solid fa-users text-sky-500"></i> 目前有權限的成員</h4>
+                <h4 class="text-xs font-bold text-slate-500 mb-3 flex items-center gap-2"><i class="fa-solid fa-users text-sky-500"></i> 記帳時可選的成員</h4>
                 <div id="member-list" class="space-y-2 mb-6 max-h-40 overflow-y-auto hide-scrollbar"></div>
                 
-                <label class="block text-xs font-bold text-slate-500 mb-2 border-t border-slate-100 pt-5">邀請新旅伴 (輸入 Google 信箱)</label>
+                <label class="block text-xs font-bold text-slate-500 mb-2 border-t border-slate-100 pt-5">新增分帳成員 (輸入 Google 信箱)</label>
                 <div class="flex gap-2">
                     <input type="email" id="invite-email" placeholder="example@gmail.com" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 outline-none focus:ring-2 focus:ring-sky-400 transition-all text-sm placeholder-slate-400">
-                    <button onclick="sendInvite()" class="bg-sky-500 text-white font-bold px-4 py-2.5 rounded-xl shadow-sm active:bg-sky-600 hover:bg-sky-600 transition-colors whitespace-nowrap text-sm">邀請</button>
-                </div>
-
-                <div class="mt-6 pt-5 border-t border-slate-100">
-                    <label class="block text-xs font-bold text-slate-500 mb-2">雲端資料維護</label>
-                    <button onclick="resetItineraryToDefault()" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-rotate"></i> 套用最新預設行程（12/22 KidZania）
-                    </button>
+                    <button onclick="sendInvite()" class="bg-sky-500 text-white font-bold px-4 py-2.5 rounded-xl shadow-sm active:bg-sky-600 hover:bg-sky-600 transition-colors whitespace-nowrap text-sm">新增</button>
                 </div>
             </div>
         </div>
@@ -576,7 +569,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
         import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, updateDoc, arrayUnion, arrayRemove, onSnapshot } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, updateDoc, arrayUnion, arrayRemove, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-firestore.js";
 
         // === 獨立雲端資料庫路徑（與原本 jp_trip_0822 完全隔離） ===
         const FIRESTORE_TRIP_DOC = 'jp_trip_1216';
@@ -1279,7 +1272,7 @@
         let editingEvent = null; 
         let editingMode = null;  
         let editingChecklist = null; 
-        let editingDay = null;
+        let editingDay = null; let editingDayRef = null; let editingDaySnapshot = null;
         let editingShopIndex = -1; 
         let editingShopCatIndex = -1;
         let confirmActionCallback = null;
@@ -1294,12 +1287,10 @@
         let hasAutoSwitchedToToday = false; 
 
         let db = null; let auth = null;
-        let itinVersions = null; let activeItinVersion = null;
         let isItineraryReady = false; let isChecklistReady = false; 
         let isShoppingReady = false; let isShopCatReady = false;
         let isExpenseReady = false;
-        let itineraryQueue = null; let checklistQueue = null;
-        let shoppingQueue = null; let shopCatQueue = null; let expenseQueue = null;
+        let itinSnapCount = 0; let isSavingItinerary = false;
         let isAppInitialized = false;
 
         // === 冬季晴空飄雪特效 ===
@@ -1402,10 +1393,10 @@
                 auth = getAuth(app);
                 db = getFirestore(app);
 
-                onAuthStateChanged(auth, async (user) => {
+                onAuthStateChanged(auth, (user) => {
                     clearTimeout(loadingGuard);
                     if (user) { 
-                        await checkUserAccess(user); 
+                        grantAccess(); // 任何 Google 帳號登入後都能檢視與編輯
                     } else { 
                         hideLoadingAndShowLogin();
                     }
@@ -1439,33 +1430,6 @@
             grantAccess();
         };
 
-        async function checkUserAccess(user) {
-            try {
-                const settingsRef = doc(db, FIRESTORE_TRIP_DOC, 'settings');
-                const snap = await getDoc(settingsRef);
-
-                if (!snap.exists()) {
-                    await setDoc(settingsRef, { allowedEmails: [user.email] });
-                    grantAccess();
-                } else {
-                    const allowed = snap.data().allowedEmails || [];
-                    if (allowed.includes(user.email)) {
-                        grantAccess();
-                    } else {
-                        showToast("此帳號未獲邀請，無法進入！");
-                        await signOut(auth);
-                        hideLoadingAndShowLogin();
-                    }
-                }
-            } catch(e) {
-                console.error("權限檢查失敗", e);
-                if (e.code === 'permission-denied') { showToast("伺服器拒絕存取：請確認 Firebase 規則已開放 jp_trip_1216！"); } 
-                else { showToast("權限檢查失敗，請稍後再試"); }
-                await signOut(auth);
-                hideLoadingAndShowLogin();
-            }
-        }
-
         function grantAccess() {
             document.getElementById('app-loading').classList.add('hidden');
             document.getElementById('login-screen').classList.add('hidden');
@@ -1486,7 +1450,7 @@
             }
         }
 
-        // === 權限名單管理 ===
+        // === 分帳成員管理（只影響記帳選單，不影響誰能編輯） ===
         window.openInviteModal = function() { 
             document.getElementById('invite-email').value = ''; 
             renderMemberList();
@@ -1518,7 +1482,7 @@
                 <div class="flex justify-between items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200">
                     <span class="text-sm text-slate-700 truncate mr-2">${email}</span>
                     ${email !== auth?.currentUser?.email ? 
-                        `<button onclick="removeMember('${email}')" class="w-7 h-7 rounded-md bg-rose-50 text-rose-500 hover:bg-rose-100 flex items-center justify-center transition-colors flex-shrink-0" title="移除權限"><i class="fa-solid fa-trash-can text-xs"></i></button>` 
+                        `<button onclick="removeMember('${email}')" class="w-7 h-7 rounded-md bg-rose-50 text-rose-500 hover:bg-rose-100 flex items-center justify-center transition-colors flex-shrink-0" title="移除成員"><i class="fa-solid fa-trash-can text-xs"></i></button>` 
                         : `<span class="text-[10px] bg-sky-100 text-sky-700 px-2 py-1 rounded border border-sky-200 whitespace-nowrap font-bold">您本人</span>`
                     }
                 </div>
@@ -1531,18 +1495,18 @@
             if (!db || !auth?.currentUser) { showToast('請先使用 Google 帳號登入'); return; }
             try {
                 const settingsRef = doc(db, FIRESTORE_TRIP_DOC, 'settings');
-                await updateDoc(settingsRef, { allowedEmails: arrayUnion(email) });
+                await setDoc(settingsRef, { allowedEmails: arrayUnion(email) }, { merge: true });
                 document.getElementById('invite-email').value = '';
-                showToast(`已邀請 ${email} 加入行程 🎉`); 
+                showToast(`已將 ${email} 加入分帳成員`); 
             } catch (e) { 
                 console.error(e); 
-                showToast("發送邀請失敗，請確認您是否有後端權限"); 
+                showToast("新增失敗，請稍後再試"); 
             }
         };
         
         window.removeMember = async function(email) {
-            if(email === auth?.currentUser?.email) { showToast("不能移除自己的權限喔！"); return; }
-            window.showConfirmModal(`確定要移除 ${email} 的存取權限嗎？`, async () => {
+            if(email === auth?.currentUser?.email) { showToast("不能移除自己喔！"); return; }
+            window.showConfirmModal(`確定要從分帳成員移除 ${email} 嗎？`, async () => {
                 try {
                     const settingsRef = doc(db, FIRESTORE_TRIP_DOC, 'settings');
                     await updateDoc(settingsRef, { allowedEmails: arrayRemove(email) });
@@ -1551,28 +1515,11 @@
             });
         };
 
-        // === 一鍵將雲端行程更新為最新版預設行程（12/22 KidZania） ===
-        window.resetItineraryToDefault = function() {
-            window.showConfirmModal("確定要將雲端行程重設為最新版預設行程嗎？\n（12/22 為 KidZania、12/23 為 JX801 回程，會覆蓋目前的雲端行程）", async () => {
-                itinerary = JSON.parse(JSON.stringify(defaultItinerary));
-                activeDay = 7;
-                localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary));
-                closeInviteModal();
-                if (activeTab === 'itinerary') {
-                    renderItinerary(document.getElementById('app-content'), true, false);
-                } else {
-                    switchTab('itinerary');
-                }
-                await syncToCloud('itinerary', 'itinerary', itinerary);
-                showToast("已套用最新行程（12/22 KidZania）✅");
-            });
-        };
-
         // === 啟動資料庫即時監聽 ===
         function startRealtimeListeners() {
             const handleSnapError = (error, name) => {
                 console.error(`讀取 ${name} 失敗:`, error);
-                if (error.code === 'permission-denied') { showToast("未登入或無權限存取遠端資料"); }
+                if (error.code === 'permission-denied') { showToast("雲端拒絕讀取，目前看到的不是最新行程"); }
             };
 
             onSnapshot(doc(db, FIRESTORE_TRIP_DOC, 'settings'), (docSnap) => {
@@ -1580,11 +1527,6 @@
                     const allowed = docSnap.data().allowedEmails || [];
                     window.currentAllowedEmails = allowed;
                     
-                    if (auth.currentUser && !allowed.includes(auth.currentUser.email)) {
-                        showToast("您的權限已被移除，即將登出...");
-                        setTimeout(() => { signOut(auth).then(() => window.location.reload()); }, 2000);
-                        return;
-                    }
                     if(!document.getElementById('invite-modal').classList.contains('hidden')) { renderMemberList(); }
                 }
             }, (err) => console.error("名單監聽失敗", err));
@@ -1592,38 +1534,20 @@
             // 行程監聽
             const docRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'itinerary', 'shared');
             onSnapshot(docRef, { includeMetadataChanges: true }, (docSnap) => {
-                if (docSnap.metadata.hasPendingWrites) return;
-                if (!isItineraryReady) isItineraryReady = true;
-                if (docSnap.exists()) {
-                    const snap = docSnap.data();
-                    itinerary = snap.data;
-                    let needWrite = applyTransportLegs(itinerary);
-                    itinVersions = snap.versions || null;
-                    activeItinVersion = snap.activeVersion || null;
-                    if (itinVersions) Object.values(itinVersions).forEach(ver => {
-                        if (ver && Array.isArray(ver.data) && applyTransportLegs(ver.data)) needWrite = true;
-                    });
-                    // 已取消 v2：行程統一回到 v1，並移除雲端的版本欄位
-                    if (itinVersions) {
-                        if (activeItinVersion !== 'v1' && Array.isArray(itinVersions.v1?.data)) itinerary = itinVersions.v1.data;
-                        itinVersions = null; activeItinVersion = null;
-                        needWrite = true;
-                    }
-                    if (needWrite) {
-                        setDoc(docRef, { data: itinerary }).catch(e => handleSnapError(e, "Itinerary"));
-                    }
-                } else {
-                    itinerary = defaultItinerary;
-                    setDoc(docRef, { data: defaultItinerary }).catch(e => handleSnapError(e, "Itinerary Init")); 
-                }
+                if (docSnap.metadata.hasPendingWrites || (!docSnap.exists() && docSnap.metadata.fromCache)) return; // 斷線時的「不存在」不可信
+                isItineraryReady = true;
+                itinSnapCount++;
+                // 監聽只負責讀，絕不寫回雲端；雲端真的沒資料時先顯示預設行程，等有人存檔才建立
+                const cloud = docSnap.exists() ? docSnap.data().data : null;
+                itinerary = Array.isArray(cloud) ? cloud : cloneData(defaultItinerary);
                 localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary));
                 syncTripStart();
                 const syncIcon = document.getElementById('sync-icon'); 
                 if(syncIcon) syncIcon.className = 'fa-solid fa-cloud text-sky-500 text-xs ml-1';
                 
                 if (activeTab === 'itinerary') renderItinerary(document.getElementById('app-content'), false, false);
-                if (itineraryQueue) { syncToCloud('itinerary', 'itinerary', itineraryQueue); itineraryQueue = null; }
             }, (error) => {
+                isItineraryReady = false;
                 handleSnapError(error, "Itinerary");
                 itinerary = safeLoadJSON('jp1216Itinerary_v2', defaultItinerary);
                 if (activeTab === 'itinerary') renderItinerary(document.getElementById('app-content'), false, false);
@@ -1632,7 +1556,7 @@
             // 準備清單監聽
             const checklistRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'checklist', 'shared');
             onSnapshot(checklistRef, { includeMetadataChanges: true }, (docSnap) => {
-                if (docSnap.metadata.hasPendingWrites) return;
+                if (docSnap.metadata.hasPendingWrites || (!docSnap.exists() && docSnap.metadata.fromCache)) return; // 斷線時的「不存在」不可信
                 if (!isChecklistReady) isChecklistReady = true;
                 if (docSnap.exists()) {
                     checklistData = docSnap.data().data; 
@@ -1642,7 +1566,6 @@
                 }
                 localStorage.setItem('jp1216Checklist_v2', JSON.stringify(checklistData));
                 if (activeTab === 'checklist') renderChecklist(document.getElementById('app-content'));
-                if (checklistQueue) { syncToCloud('checklist', 'checklist', checklistQueue); checklistQueue = null; }
             }, (error) => {
                 handleSnapError(error, "Checklist");
                 checklistData = safeLoadJSON('jp1216Checklist_v2', defaultChecklistData);
@@ -1652,7 +1575,7 @@
             // 購物清單監聽
             const shoppingRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'shopping', 'shared');
             onSnapshot(shoppingRef, { includeMetadataChanges: true }, (docSnap) => {
-                if (docSnap.metadata.hasPendingWrites) return;
+                if (docSnap.metadata.hasPendingWrites || (!docSnap.exists() && docSnap.metadata.fromCache)) return; // 斷線時的「不存在」不可信
                 if (!isShoppingReady) isShoppingReady = true;
                 if (docSnap.exists()) {
                     shoppingList = docSnap.data().data || []; 
@@ -1662,7 +1585,6 @@
                 }
                 localStorage.setItem('jp1216ShoppingList', JSON.stringify(shoppingList));
                 if (activeTab === 'memo') renderMemo(document.getElementById('app-content'));
-                if (shoppingQueue) { syncToCloud('shopping', '購物清單', shoppingQueue); shoppingQueue = null; }
             }, (error) => {
                 handleSnapError(error, "Shopping");
                 shoppingList = safeLoadJSON('jp1216ShoppingList', []);
@@ -1672,7 +1594,7 @@
             // 購物分類監聽
             const shopCatRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'shopping_categories', 'shared');
             onSnapshot(shopCatRef, { includeMetadataChanges: true }, (docSnap) => {
-                if (docSnap.metadata.hasPendingWrites) return;
+                if (docSnap.metadata.hasPendingWrites || (!docSnap.exists() && docSnap.metadata.fromCache)) return; // 斷線時的「不存在」不可信
                 if (!isShopCatReady) isShopCatReady = true;
                 if (docSnap.exists()) {
                     shoppingCategories = docSnap.data().data || defaultShoppingCategories; 
@@ -1683,7 +1605,6 @@
                 localStorage.setItem('jp1216ShoppingCategories', JSON.stringify(shoppingCategories));
                 if (activeTab === 'memo') renderMemo(document.getElementById('app-content'));
                 if (!document.getElementById('shop-cat-manage-modal').classList.contains('hidden')) renderShopCatList();
-                if (shopCatQueue) { syncToCloud('shopping_categories', '購物分類', shopCatQueue); shopCatQueue = null; }
             }, (error) => {
                 handleSnapError(error, "ShopCat");
                 shoppingCategories = safeLoadJSON('jp1216ShoppingCategories', defaultShoppingCategories);
@@ -1693,7 +1614,7 @@
             // 花費記帳監聽
             const expenseRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'expenses', 'shared');
             onSnapshot(expenseRef, { includeMetadataChanges: true }, (docSnap) => {
-                if (docSnap.metadata.hasPendingWrites) return;
+                if (docSnap.metadata.hasPendingWrites || (!docSnap.exists() && docSnap.metadata.fromCache)) return; // 斷線時的「不存在」不可信
                 if (!isExpenseReady) isExpenseReady = true;
                 if (docSnap.exists()) {
                     expenses = docSnap.data().data || [];
@@ -1703,7 +1624,6 @@
                 }
                 localStorage.setItem('jp1216Expenses', JSON.stringify(expenses));
                 if (activeTab === 'expense') renderExpense(document.getElementById('app-content'));
-                if (expenseQueue) { syncToCloud('expenses', '花費', expenseQueue); expenseQueue = null; }
             }, (error) => {
                 handleSnapError(error, "Expense");
                 expenses = safeLoadJSON('jp1216Expenses', []);
@@ -1965,6 +1885,8 @@
                 document.getElementById('day-edit-intro').value = dayData.intro || ''; 
                 document.getElementById('day-edit-date').value = parseDayDate(dayData.date) || '';
                 document.getElementById('day-edit-shift').checked = false;
+                editingDayRef = dayRef(dayData);
+                editingDaySnapshot = cloneData(dayData);
                 showModal('day-edit-modal'); 
             } 
         };
@@ -1990,62 +1912,157 @@
             if (s && s !== tripData.startDate) { tripData.startDate = s; localStorage.removeItem('jp1216WeatherCache_v2'); }
         }
 
+        // === 行程存檔：每次都在交易中讀雲端最新版，只套用這次的修改 ===
+        class ItinConflict extends Error { constructor(kind) { super(kind); this.kind = kind; } }
+        function cloneData(o) { return JSON.parse(JSON.stringify(o)); }
+        function newItinId() { return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+        function ensureItinIds(data) {
+            data.forEach(d => {
+                if (!d.id) d.id = newItinId();
+                if (!Array.isArray(d.events)) d.events = [];
+                d.events.forEach(e => { if (!e.id) e.id = newItinId(); });
+            });
+        }
+        // 內容比對：忽略 id 與欄位順序
+        function sameContent(a, b) {
+            const norm = (o) => JSON.stringify(Object.keys(o).filter(k => k !== 'id').sort().map(k => [k, o[k]]));
+            return norm(a) === norm(b);
+        }
+        function dayRef(d) { return { id: d.id, day: d.day, date: d.date, title: d.title || '', intro: d.intro || '' }; }
+        function findDayByRef(data, ref) {
+            if (!ref) return null;
+            const byId = ref.id && data.find(d => d.id === ref.id);
+            if (byId || ref.id) return byId || null;
+            return data.find(d => d.date === ref.date) || data.find(d => Number(d.day) === Number(ref.day)) || null;
+        }
+        function findEventByOriginal(data, original, ref) {
+            const home = findDayByRef(data, ref);
+            const days = home ? [home, ...data.filter(d => d !== home)] : data;
+            const search = (list, test) => {
+                for (const d of list) { const i = d.events.findIndex(test); if (i >= 0) return { day: d, index: i, ev: d.events[i] }; }
+                return null;
+            };
+            if (original.id) return search(days, e => e.id === original.id);
+            return search(days, e => sameContent(e, original))
+                || (original.tid && search(days, e => e.tid === original.tid))
+                || (home && search([home], e => e.title === original.title || e.time === original.time))
+                || null;
+        }
+        function sortEvents(d) { d.events.sort((a, b) => (a.time || '').localeCompare(b.time || '')); }
+
+        function applyItineraryLocally(data) {
+            itinerary = data;
+            localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary));
+            syncTripStart();
+            if (activeDay > itinerary.length) activeDay = Math.max(1, itinerary.length);
+            if (activeTab === 'itinerary') renderItinerary(document.getElementById('app-content'), false, false);
+        }
+
+        // mutate(data) 直接修改傳入的最新行程；交易可能重試，所以 mutate 不可有其他副作用
+        // 回傳 'ok' / 'failed'（已提示使用者）/ ItinConflict 的 kind
+        async function saveItinerary(mutate) {
+            if (!db || !auth?.currentUser) {
+                const data = cloneData(itinerary);
+                ensureItinIds(data);
+                try { mutate(data); } catch (e) { if (e instanceof ItinConflict) return e.kind; throw e; }
+                applyItineraryLocally(data);
+                showToast('已儲存 (本機預覽)');
+                return 'ok';
+            }
+            if (isSavingItinerary) { showToast('儲存中，請稍候'); return 'failed'; }
+            if (!isItineraryReady || navigator.onLine === false) {
+                showToast('還沒連上雲端，尚未儲存，請稍後再按一次');
+                return 'failed';
+            }
+            const syncIcon = document.getElementById('sync-icon');
+            const setIcon = (cls) => { if (syncIcon) syncIcon.className = `fa-solid ${cls} text-xs ml-1`; };
+            isSavingItinerary = true;
+            setIcon('fa-cloud-arrow-up text-sky-500 animate-pulse');
+            const snapBefore = itinSnapCount;
+            try {
+                const ref = doc(db, FIRESTORE_TRIP_DOC, 'data', 'itinerary', 'shared');
+                const saved = await runTransaction(db, async (tx) => {
+                    const snap = await tx.get(ref);
+                    const cloud = snap.exists() ? snap.data().data : null;
+                    const data = cloneData(Array.isArray(cloud) ? cloud : defaultItinerary);
+                    ensureItinIds(data);
+                    mutate(data);
+                    tx.set(ref, { data });
+                    return data;
+                });
+                // 期間若已收到雲端更新，以監聽到的為準，避免畫面倒退
+                if (itinSnapCount === snapBefore) applyItineraryLocally(saved);
+                setIcon('fa-cloud text-sky-500');
+                showToast('已儲存');
+                return 'ok';
+            } catch (e) {
+                if (e instanceof ItinConflict) { setIcon('fa-cloud text-sky-500'); return e.kind; }
+                console.error('行程儲存失敗', e);
+                setIcon('fa-cloud-arrow-down text-rose-500');
+                showToast(e.code === 'permission-denied' ? '雲端拒絕寫入，尚未儲存' : '網路不穩，尚未儲存，請再按一次');
+                return 'failed';
+            } finally {
+                isSavingItinerary = false;
+            }
+        }
+
         window.closeDayEditModal = function() { 
             hideModal('day-edit-modal'); 
             setTimeout(() => { editingDay = null; }, 300); 
         };
         
-        window.saveDayEdit = async function() { 
-            if (!editingDay) return; 
+        window.saveDayEdit = async function(force = false) { 
+            if (!editingDay || !editingDayRef) return; 
+            const ref = editingDayRef;
             const title = document.getElementById('day-edit-title').value; 
             const intro = document.getElementById('day-edit-intro').value; 
-            const dayData = itinerary.find(d => d.day === editingDay); 
-            if (dayData) { 
-                dayData.title = title || `Day ${editingDay}`; 
-                dayData.intro = intro; 
-                const dateVal = document.getElementById('day-edit-date').value;
+            const dateVal = document.getElementById('day-edit-date').value;
+            const shift = document.getElementById('day-edit-shift').checked;
+            const result = await saveItinerary((data) => {
+                const d = findDayByRef(data, ref);
+                if (!d) throw new ItinConflict('day-gone');
+                if (!force && ((d.title || '') !== ref.title || (d.intro || '') !== ref.intro || d.date !== ref.date)) throw new ItinConflict('changed');
+                d.title = title || `Day ${d.day}`;
+                d.intro = intro;
                 if (dateVal) {
-                    dayData.date = formatDayDate(dateVal);
-                    if (document.getElementById('day-edit-shift').checked) {
-                        itinerary.forEach(d => { if (d.day > editingDay) d.date = formatDayDate(dateVal, d.day - editingDay); });
-                    }
-                    syncTripStart();
+                    d.date = formatDayDate(dateVal);
+                    if (shift) data.forEach(x => { if (x.day > d.day) x.date = formatDayDate(dateVal, x.day - d.day); });
                 }
-                localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary)); 
-                window.closeDayEditModal(); 
-                renderItinerary(document.getElementById('app-content'), false, false); 
-                await syncToCloud('itinerary', 'itinerary', itinerary); 
-            } 
+            });
+            if (result === 'ok') window.closeDayEditModal();
+            else if (result === 'day-gone') showToast('這一天剛被別人刪除，尚未儲存');
+            else if (result === 'changed') window.showConfirmModal('這一天的標題、日期或說明剛被別人改過。\n要用你的版本蓋過去嗎？', () => window.saveDayEdit(true));
         };
         
         window.deleteDayConfirm = function() { 
-            if (!editingDay) return; 
+            if (!editingDay || !editingDaySnapshot) return; 
+            const ref = editingDayRef, original = editingDaySnapshot;
             window.showConfirmModal(`確定要刪除 Day ${editingDay} 的整天行程嗎？\n天數將會自動重新編號。`, async () => { 
-                itinerary = itinerary.filter(d => d.day !== editingDay); 
-                itinerary.forEach((d, i) => { d.day = i + 1; }); 
-                if (itinerary.length === 0) { 
-                    activeDay = 1; 
-                } else if (activeDay > itinerary.length) { 
-                    activeDay = itinerary.length; 
-                } 
-                localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary)); 
-                window.closeDayEditModal(); 
-                if (itinerary.length > 0) {
-                    renderItinerary(document.getElementById('app-content'), true, false);
-                } else {
-                    document.getElementById('app-content').innerHTML = EMPTY_ITINERARY_HTML;
-                }
-                await syncToCloud('itinerary', 'itinerary', itinerary); 
-                showToast(`已刪除該天行程`); 
+                const result = await saveItinerary((data) => {
+                    const d = findDayByRef(data, ref);
+                    if (!d) throw new ItinConflict('day-gone');
+                    const same = d.date === original.date && (d.title || '') === (original.title || '') && (d.intro || '') === (original.intro || '')
+                        && d.events.length === original.events.length && d.events.every((e, i) => sameContent(e, original.events[i]));
+                    if (!same) throw new ItinConflict('changed');
+                    data.splice(data.indexOf(d), 1);
+                    data.forEach((x, i) => { x.day = i + 1; });
+                });
+                if (result === 'failed') return;
+                window.closeDayEditModal();
+                if (result === 'ok') showToast('已刪除該天行程');
+                else if (result === 'day-gone') showToast('這一天已經被刪除了');
+                else showToast('這一天剛被別人改過，沒有刪除。請看過最新內容再決定');
             }); 
         };
         
         window.openAddDayModal = async function() { 
-            const newDayNum = itinerary.length + 1; 
-            const newDay = { day: newDayNum, date: `Day ${newDayNum}`, title: `新增第 ${newDayNum} 天`, intro: '', events: [] }; 
-            itinerary.push(newDay); 
+            let newDayNum = 0;
+            const result = await saveItinerary((data) => {
+                newDayNum = data.length + 1;
+                data.push({ id: newItinId(), day: newDayNum, date: `Day ${newDayNum}`, title: `新增第 ${newDayNum} 天`, intro: '', events: [] });
+            });
+            if (result !== 'ok') return;
             activeDay = newDayNum; 
-            localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary)); 
             renderItinerary(document.getElementById('app-content'), false, false); 
             setTimeout(() => { 
                 const nav = document.getElementById('day-nav'); 
@@ -2062,8 +2079,10 @@
 
         window.openEditModal = function(day, index) { 
             editingMode = 'edit'; 
-            editingEvent = { day, index }; 
-            const ev = itinerary.find(d => d.day === day).events[index]; 
+            const dayData = itinerary.find(d => d.day === day);
+            const ev = dayData.events[index]; 
+            // 記住打開當下的內容，存檔時用來在雲端最新版裡找到同一筆
+            editingEvent = { day, index, original: cloneData(ev), ref: dayRef(dayData), dayRefs: itinerary.map(dayRef) }; 
             
             document.getElementById('edit-time').value = ev.time || ''; 
             document.getElementById('edit-title').value = ev.title || ''; 
@@ -2088,7 +2107,7 @@
         
         window.openAddModal = function(day) { 
             editingMode = 'add'; 
-            editingEvent = { day, index: -1 }; 
+            editingEvent = { day, index: -1, ref: dayRef(itinerary.find(d => d.day === day)), dayRefs: itinerary.map(dayRef) }; 
             
             document.getElementById('edit-time').value = ''; 
             document.getElementById('edit-title').value = ''; 
@@ -2115,78 +2134,70 @@
             setTimeout(() => { editingEvent = null; editingMode = null; }, 300); 
         };
         
-        window.saveEdit = async function() { 
+        window.saveEdit = async function(force = false) { 
             if (!editingMode || !editingEvent) return; 
-            const time = document.getElementById('edit-time').value; 
-            const title = document.getElementById('edit-title').value; 
-            let desc = document.getElementById('edit-desc').value.replace(/\n/g, "<br>"); 
-            let mapVal = document.getElementById('edit-map').value.trim(); 
-            let bookedVal = document.getElementById('edit-booked').checked; 
-            let imageVal = document.getElementById('edit-image-url').value.trim();
-            
-            const dayData = itinerary.find(d => d.day === editingEvent.day); 
-            const targetDayNum = parseInt(document.getElementById('edit-day')?.value, 10) || editingEvent.day;
-            const targetDay = itinerary.find(d => Number(d.day) === targetDayNum) || dayData;
-            let movedTo = null;
-            if (dayData) { 
-                if (editingMode === 'edit' && dayData.events[editingEvent.index]) { 
-                    dayData.events[editingEvent.index].time = time; 
-                    dayData.events[editingEvent.index].title = title; 
-                    dayData.events[editingEvent.index].desc = desc; 
-                    dayData.events[editingEvent.index].type = window.selectedEditType; 
-                    dayData.events[editingEvent.index].icon = window.selectedEditIcon; 
-                    
-                    if(mapVal) dayData.events[editingEvent.index].map = mapVal; 
-                    else delete dayData.events[editingEvent.index].map; 
-                    
-                    if(bookedVal) dayData.events[editingEvent.index].booked = true; 
-                    else delete dayData.events[editingEvent.index].booked; 
+            const mode = editingMode, editing = editingEvent;
+            const val = (id) => document.getElementById(id).value;
+            const fields = {
+                time: val('edit-time'),
+                title: val('edit-title'),
+                desc: val('edit-desc').replace(/\n/g, "<br>"),
+                type: window.selectedEditType,
+                icon: window.selectedEditIcon
+            };
+            const optional = { map: val('edit-map').trim(), booked: document.getElementById('edit-booked').checked, image: val('edit-image-url').trim() };
+            const applyFields = (ev) => {
+                Object.assign(ev, fields);
+                Object.entries(optional).forEach(([k, v]) => { if (v) ev[k] = v; else delete ev[k]; });
+                return ev;
+            };
+            const targetNum = parseInt(val('edit-day'), 10) || editing.day;
+            const moving = Number(targetNum) !== Number(editing.day);
+            const targetRef = editing.dayRefs.find(r => Number(r.day) === Number(targetNum)) || editing.ref;
 
-                    if(imageVal) dayData.events[editingEvent.index].image = imageVal;
-                    else delete dayData.events[editingEvent.index].image;
-
-                    if (targetDay !== dayData) {
-                        const [movedEv] = dayData.events.splice(editingEvent.index, 1);
-                        targetDay.events.push(movedEv);
-                        movedTo = targetDay;
-                    }
-
-                } else if (editingMode === 'add') { 
-                    const newEvent = { 
-                        time: time || '00:00', 
-                        title: title || '新行程', 
-                        type: window.selectedEditType, 
-                        icon: window.selectedEditIcon, 
-                        desc: desc 
-                    }; 
-                    if(mapVal) newEvent.map = mapVal; 
-                    if(bookedVal) newEvent.booked = true; 
-                    if(imageVal) newEvent.image = imageVal;
-
-                    targetDay.events.push(newEvent); 
-                    if (targetDay !== dayData) movedTo = targetDay;
-                } 
-                dayData.events.sort((a, b) => (a.time || '').localeCompare(b.time || '')); 
-                targetDay.events.sort((a, b) => (a.time || '').localeCompare(b.time || '')); 
-                if (movedTo) showToast(`已放到 ${movedTo.date}`);
-                localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary)); 
-                window.closeEditModal(); 
-                renderItinerary(document.getElementById('app-content'), false, false); 
-                await syncToCloud('itinerary', 'itinerary', itinerary); 
-            } 
+            const result = await saveItinerary((data) => {
+                const target = findDayByRef(data, targetRef);
+                if (mode === 'add') {
+                    if (!target) throw new ItinConflict('day-gone');
+                    const ev = applyFields({ id: newItinId() });
+                    ev.time = ev.time || '00:00';
+                    ev.title = ev.title || '新行程';
+                    target.events.push(ev);
+                    sortEvents(target);
+                    return;
+                }
+                const found = findEventByOriginal(data, editing.original, editing.ref);
+                if (!force && (!found || !sameContent(found.ev, editing.original))) throw new ItinConflict(found ? 'changed' : 'gone');
+                if ((moving || !found) && !target) throw new ItinConflict('day-gone');
+                const ev = applyFields(found ? found.ev : { ...editing.original, id: newItinId() });
+                if (!found) target.events.push(ev);
+                else if (moving && target !== found.day) { found.day.events.splice(found.index, 1); target.events.push(ev); }
+                if (found) sortEvents(found.day);
+                if (target) sortEvents(target);
+            });
+            if (result === 'ok') {
+                window.closeEditModal();
+                if (moving) showToast(`已放到 ${targetRef.date}`);
+            }
+            else if (result === 'day-gone') showToast('這一天剛被別人刪除，請改選其他天再儲存');
+            else if (result === 'changed') window.showConfirmModal('這筆行程剛被別人改過。\n要用你的版本蓋過去嗎？', () => window.saveEdit(true));
+            else if (result === 'gone') window.showConfirmModal('這筆行程剛被別人刪除。\n要把你的版本加回去嗎？', () => window.saveEdit(true));
         };
         
         window.deleteEdit = function() { 
-            if (!editingMode || !editingEvent || editingMode !== 'edit') return; 
+            if (!editingEvent || editingMode !== 'edit') return; 
+            const editing = editingEvent;
             window.showConfirmModal("確定要刪除這筆行程嗎？", async () => { 
-                const dayData = itinerary.find(d => d.day === editingEvent.day); 
-                if (dayData && dayData.events[editingEvent.index]) { 
-                    dayData.events.splice(editingEvent.index, 1); 
-                    localStorage.setItem('jp1216Itinerary_v2', JSON.stringify(itinerary)); 
-                    window.closeEditModal(); 
-                    renderItinerary(document.getElementById('app-content'), false, false); 
-                    await syncToCloud('itinerary', 'itinerary', itinerary); 
-                } 
+                const result = await saveItinerary((data) => {
+                    const found = findEventByOriginal(data, editing.original, editing.ref);
+                    if (!found) throw new ItinConflict('gone');
+                    if (!sameContent(found.ev, editing.original)) throw new ItinConflict('changed');
+                    found.day.events.splice(found.index, 1);
+                });
+                if (result === 'failed') return;
+                window.closeEditModal();
+                if (result === 'gone') showToast('這筆行程已經被刪除了');
+                else if (result === 'changed') showToast('這筆行程剛被別人改過，沒有刪除。請看過最新內容再決定');
             }); 
         };
 
@@ -2430,23 +2441,20 @@
 
         async function syncToCloud(collectionName, toastName, dataObj) {
             if (db && auth?.currentUser) {
-                if (collectionName === 'itinerary' && !isItineraryReady) { itineraryQueue = dataObj; return; } 
-                if (collectionName === 'checklist' && !isChecklistReady) { checklistQueue = dataObj; return; } 
-                if (collectionName === 'shopping' && !isShoppingReady) { shoppingQueue = dataObj; return; } 
-                if (collectionName === 'shopping_categories' && !isShopCatReady) { shopCatQueue = dataObj; return; }
-                if (collectionName === 'expenses' && !isExpenseReady) { expenseQueue = dataObj; return; }
+                // 還沒讀到雲端資料前不可寫入，否則會用本機舊資料蓋掉雲端
+                const ready = { checklist: isChecklistReady, shopping: isShoppingReady, shopping_categories: isShopCatReady, expenses: isExpenseReady };
+                if (!ready[collectionName]) { showToast('還沒連上雲端，這次修改尚未儲存，請稍後再改一次'); return; }
                 
                 const syncIcon = document.getElementById('sync-icon'); 
                 if (syncIcon) syncIcon.className = 'fa-solid fa-cloud-arrow-up text-sky-500 text-xs ml-1 animate-pulse';
                 try { 
                     const ref = doc(db, FIRESTORE_TRIP_DOC, 'data', collectionName, 'shared');
-                    if (collectionName === 'itinerary') await setDoc(ref, { data: dataObj }, { merge: true }); // 保留 versions / activeVersion
-                    else await setDoc(ref, { data: dataObj }); 
+                    await setDoc(ref, { data: dataObj }); 
                     showToast(`已儲存`); 
                     if (syncIcon) syncIcon.className = 'fa-solid fa-cloud text-sky-500 text-xs ml-1'; 
                 } catch (e) { 
                     console.error("雲端同步失敗", e); 
-                    showToast(e.code === 'permission-denied' ? "無權限：您的帳號不在白名單內" : "網路錯誤，暫存本機"); 
+                    showToast(e.code === 'permission-denied' ? "雲端拒絕寫入，尚未儲存" : "網路錯誤，尚未存到雲端"); 
                     if (syncIcon) syncIcon.className = 'fa-solid fa-cloud-arrow-down text-rose-500 text-xs ml-1'; 
                 }
             } else { 

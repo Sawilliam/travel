@@ -1291,6 +1291,8 @@
         let isShoppingReady = false; let isShopCatReady = false;
         let isExpenseReady = false;
         let itinSnapCount = 0; let isSavingItinerary = false;
+        let sharedSnapCount = 0; let sharedPending = 0; let sharedChain = Promise.resolve();
+        let editingOriginal = null; // 清單、購物、分類編輯視窗打開當下的內容
         let isAppInitialized = false;
 
         // === 冬季晴空飄雪特效 ===
@@ -1557,16 +1559,16 @@
             const checklistRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'checklist', 'shared');
             onSnapshot(checklistRef, { includeMetadataChanges: true }, (docSnap) => {
                 if (docSnap.metadata.hasPendingWrites || (!docSnap.exists() && docSnap.metadata.fromCache)) return; // 斷線時的「不存在」不可信
-                if (!isChecklistReady) isChecklistReady = true;
+                isChecklistReady = true; sharedSnapCount++;
                 if (docSnap.exists()) {
                     checklistData = docSnap.data().data; 
                 } else { 
                     checklistData = defaultChecklistData;
-                    setDoc(checklistRef, { data: defaultChecklistData }).catch(e => handleSnapError(e, "Checklist Init")); 
                 }
                 localStorage.setItem('jp1216Checklist_v2', JSON.stringify(checklistData));
                 if (activeTab === 'checklist') renderChecklist(document.getElementById('app-content'));
             }, (error) => {
+                isChecklistReady = false;
                 handleSnapError(error, "Checklist");
                 checklistData = safeLoadJSON('jp1216Checklist_v2', defaultChecklistData);
                 if (activeTab === 'checklist') renderChecklist(document.getElementById('app-content'));
@@ -1576,16 +1578,16 @@
             const shoppingRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'shopping', 'shared');
             onSnapshot(shoppingRef, { includeMetadataChanges: true }, (docSnap) => {
                 if (docSnap.metadata.hasPendingWrites || (!docSnap.exists() && docSnap.metadata.fromCache)) return; // 斷線時的「不存在」不可信
-                if (!isShoppingReady) isShoppingReady = true;
+                isShoppingReady = true; sharedSnapCount++;
                 if (docSnap.exists()) {
                     shoppingList = docSnap.data().data || []; 
                 } else { 
                     shoppingList = [];
-                    setDoc(shoppingRef, { data: [] }).catch(e => handleSnapError(e, "Shopping Init")); 
                 }
                 localStorage.setItem('jp1216ShoppingList', JSON.stringify(shoppingList));
                 if (activeTab === 'memo') renderMemo(document.getElementById('app-content'));
             }, (error) => {
+                isShoppingReady = false;
                 handleSnapError(error, "Shopping");
                 shoppingList = safeLoadJSON('jp1216ShoppingList', []);
                 if (activeTab === 'memo') renderMemo(document.getElementById('app-content'));
@@ -1595,17 +1597,17 @@
             const shopCatRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'shopping_categories', 'shared');
             onSnapshot(shopCatRef, { includeMetadataChanges: true }, (docSnap) => {
                 if (docSnap.metadata.hasPendingWrites || (!docSnap.exists() && docSnap.metadata.fromCache)) return; // 斷線時的「不存在」不可信
-                if (!isShopCatReady) isShopCatReady = true;
+                isShopCatReady = true; sharedSnapCount++;
                 if (docSnap.exists()) {
                     shoppingCategories = docSnap.data().data || defaultShoppingCategories; 
                 } else { 
                     shoppingCategories = defaultShoppingCategories;
-                    setDoc(shopCatRef, { data: defaultShoppingCategories }).catch(e => handleSnapError(e, "ShopCat Init")); 
                 }
                 localStorage.setItem('jp1216ShoppingCategories', JSON.stringify(shoppingCategories));
                 if (activeTab === 'memo') renderMemo(document.getElementById('app-content'));
                 if (!document.getElementById('shop-cat-manage-modal').classList.contains('hidden')) renderShopCatList();
             }, (error) => {
+                isShopCatReady = false;
                 handleSnapError(error, "ShopCat");
                 shoppingCategories = safeLoadJSON('jp1216ShoppingCategories', defaultShoppingCategories);
                 if (activeTab === 'memo') renderMemo(document.getElementById('app-content'));
@@ -1615,16 +1617,16 @@
             const expenseRef = doc(db, FIRESTORE_TRIP_DOC, 'data', 'expenses', 'shared');
             onSnapshot(expenseRef, { includeMetadataChanges: true }, (docSnap) => {
                 if (docSnap.metadata.hasPendingWrites || (!docSnap.exists() && docSnap.metadata.fromCache)) return; // 斷線時的「不存在」不可信
-                if (!isExpenseReady) isExpenseReady = true;
+                isExpenseReady = true; sharedSnapCount++;
                 if (docSnap.exists()) {
                     expenses = docSnap.data().data || [];
                 } else {
                     expenses = [];
-                    setDoc(expenseRef, { data: [] }).catch(e => handleSnapError(e, "Expense Init"));
                 }
                 localStorage.setItem('jp1216Expenses', JSON.stringify(expenses));
                 if (activeTab === 'expense') renderExpense(document.getElementById('app-content'));
             }, (error) => {
+                isExpenseReady = false;
                 handleSnapError(error, "Expense");
                 expenses = safeLoadJSON('jp1216Expenses', []);
                 if (activeTab === 'expense') renderExpense(document.getElementById('app-content'));
@@ -2203,6 +2205,7 @@
 
         window.openChecklistModal = function(category, index) { 
             editingChecklist = { category, index }; 
+            editingOriginal = index >= 0 ? cloneData(checklistData[category].items[index]) : null;
             if (index >= 0) { 
                 document.getElementById('checklist-input').value = checklistData[category].items[index].text; 
                 document.getElementById('checklist-modal-title').innerText = '編輯項目'; 
@@ -2220,40 +2223,38 @@
             setTimeout(() => { editingChecklist = null; }, 300); 
         };
         
-        window.saveChecklist = async function() { 
+        window.saveChecklist = async function(force = false) { 
             if (!editingChecklist) return; 
             const text = document.getElementById('checklist-input').value.trim(); 
             if (!text) return; 
-            
-            const { category, index } = editingChecklist; 
-            if (index >= 0) { 
-                checklistData[category].items[index].text = text; 
-            } else { 
-                checklistData[category].items.push({ id: 'chk_' + Date.now().toString(36), text: text }); 
-            } 
-            
-            localStorage.setItem('jp1216Checklist_v2', JSON.stringify(checklistData)); 
-            window.closeChecklistModal(); 
-            renderChecklist(document.getElementById('app-content')); 
-            await syncToCloud('checklist', 'checklist', checklistData); 
+            const { category } = editingChecklist, original = editingOriginal; 
+            const result = await saveShared('checklist', (data) => {
+                const items = data[category].items;
+                if (original) editShared(items, original, { text }, force);
+                else items.push({ id: 'chk_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text });
+            });
+            if (result === 'ok') window.closeChecklistModal();
+            else askOverwrite(result, () => window.saveChecklist(true));
         };
         
         window.deleteChecklist = function() { 
-            if (!editingChecklist || editingChecklist.index < 0) return; 
+            if (!editingChecklist || !editingOriginal) return; 
+            const { category } = editingChecklist, original = editingOriginal; 
             window.showConfirmModal("確定要移除這個準備項目嗎？", async () => { 
-                const { category, index } = editingChecklist; 
-                const itemId = checklistData[category].items[index].id; 
-                localStorage.removeItem(`jp1216-check-${itemId}`); 
-                checklistData[category].items.splice(index, 1); 
-                localStorage.setItem('jp1216Checklist_v2', JSON.stringify(checklistData)); 
+                const result = await saveShared('checklist', (data) => {
+                    const items = data[category].items;
+                    items.splice(findShared(items, original, true), 1);
+                });
+                if (result === 'failed') return;
+                if (result !== 'changed') localStorage.removeItem(`jp1216-check-${original.id}`); 
                 window.closeChecklistModal(); 
-                renderChecklist(document.getElementById('app-content')); 
-                await syncToCloud('checklist', 'checklist', checklistData); 
+                explainDelete(result);
             }); 
         };
 
         window.openShoppingModal = function(index = -1) { 
             editingShopIndex = index; 
+            editingOriginal = index >= 0 ? cloneData(shoppingList[index]) : null;
             document.getElementById('shop-name').value = index >= 0 ? shoppingList[index].name : ''; 
             document.getElementById('shop-map').value = index >= 0 ? (shoppingList[index].map || '') : ''; 
             document.getElementById('shop-link').value = index >= 0 ? shoppingList[index].link : ''; 
@@ -2298,35 +2299,33 @@
             saveShopData(name, map, link, image || null, category); 
         };
         
-        async function saveShopData(name, map, link, image, category) { 
-            if (editingShopIndex >= 0) { 
-                shoppingList[editingShopIndex] = {...shoppingList[editingShopIndex], name, map, link, image, category}; 
-            } else { 
-                shoppingList.push({ name, map, link, image, category, id: Date.now(), checked: false }); 
-            } 
-            localStorage.setItem('jp1216ShoppingList', JSON.stringify(shoppingList)); 
-            closeShoppingModal(); 
-            if (activeTab === 'memo') renderMemo(document.getElementById('app-content')); 
-            await syncToCloud('shopping', '購物清單', shoppingList); 
+        async function saveShopData(name, map, link, image, category, force = false) { 
+            const original = editingOriginal;
+            const fields = { name, map, link, image, category };
+            const result = await saveShared('shopping', (list) => {
+                if (original) editShared(list, original, fields, force);
+                else list.push({ ...fields, id: Date.now(), checked: false });
+            });
+            if (result === 'ok') closeShoppingModal();
+            else askOverwrite(result, () => saveShopData(name, map, link, image, category, true));
         }
         
         window.deleteShoppingItem = function() { 
-            if (editingShopIndex >= 0) { 
-                window.showConfirmModal("確定要刪除這個購物項目嗎？", async () => { 
-                    shoppingList.splice(editingShopIndex, 1); 
-                    localStorage.setItem('jp1216ShoppingList', JSON.stringify(shoppingList)); 
-                    closeShoppingModal(); 
-                    if (activeTab === 'memo') renderMemo(document.getElementById('app-content')); 
-                    await syncToCloud('shopping', '購物清單', shoppingList); 
-                }); 
-            } 
+            const original = editingOriginal;
+            if (editingShopIndex < 0 || !original) return;
+            window.showConfirmModal("確定要刪除這個購物項目嗎？", async () => { 
+                const result = await saveShared('shopping', (list) => { list.splice(findShared(list, original, true), 1); });
+                if (result === 'failed') return;
+                closeShoppingModal(); 
+                explainDelete(result);
+            }); 
         };
         
         window.toggleShoppingItem = async function(index) { 
-            shoppingList[index].checked = !shoppingList[index].checked; 
-            localStorage.setItem('jp1216ShoppingList', JSON.stringify(shoppingList)); 
-            if (activeTab === 'memo') renderMemo(document.getElementById('app-content')); 
-            await syncToCloud('shopping', '購物清單', shoppingList); 
+            const original = cloneData(shoppingList[index]);
+            const checked = !original.checked;
+            const result = await saveShared('shopping', (list) => { list[findShared(list, original, false)].checked = checked; }, true);
+            if (result !== 'ok') { SHARED.shopping.render(); explainDelete(result); } // 沒存成功就把畫面還原
         };
 
         window.openShopCatManageModal = function() { 
@@ -2363,6 +2362,7 @@
         
         window.openShopCatEditModal = function(index = -1) { 
             editingShopCatIndex = index; 
+            editingOriginal = index >= 0 ? cloneData(shoppingCategories[index]) : null;
             if (index >= 0) { 
                 const cat = shoppingCategories[index]; 
                 document.getElementById('shop-cat-name').value = cat.name; 
@@ -2406,60 +2406,120 @@
             }).join(''); 
         };
         
-        window.saveShopCat = async function() { 
+        window.saveShopCat = async function(force = false) { 
             const name = document.getElementById('shop-cat-name').value.trim(); 
             if (!name) { showToast('請填寫分類名稱'); return; } 
-            
-            if (editingShopCatIndex >= 0) { 
-                shoppingCategories[editingShopCatIndex].name = name; 
-                shoppingCategories[editingShopCatIndex].theme = window.selectedShopCatTheme; 
-                shoppingCategories[editingShopCatIndex].icon = window.selectedShopCatIcon; 
-            } else { 
-                shoppingCategories.push({ id: 'cat_' + Date.now(), name: name, theme: window.selectedShopCatTheme, icon: window.selectedShopCatIcon }); 
-            } 
-            
-            localStorage.setItem('jp1216ShoppingCategories', JSON.stringify(shoppingCategories)); 
-            renderShopCatList(); 
-            closeShopCatEditModal(); 
-            
-            if (activeTab === 'memo') renderMemo(document.getElementById('app-content')); 
-            await syncToCloud('shopping_categories', '購物分類', shoppingCategories); 
+            const original = editingOriginal;
+            const fields = { name, theme: window.selectedShopCatTheme, icon: window.selectedShopCatIcon };
+            const result = await saveShared('shopping_categories', (list) => {
+                if (original) editShared(list, original, fields, force);
+                else list.push({ id: 'cat_' + Date.now(), ...fields });
+            });
+            if (result === 'ok') closeShopCatEditModal();
+            else askOverwrite(result, () => window.saveShopCat(true));
         };
         
         window.deleteShopCat = function() { 
-            if (editingShopCatIndex >= 0) { 
-                window.showConfirmModal("確定要刪除這個分類嗎？\n(分類下的物品將會變為未分類)", async () => { 
-                    shoppingCategories.splice(editingShopCatIndex, 1); 
-                    localStorage.setItem('jp1216ShoppingCategories', JSON.stringify(shoppingCategories)); 
-                    renderShopCatList(); 
-                    closeShopCatEditModal(); 
-                    if (activeTab === 'memo') renderMemo(document.getElementById('app-content')); 
-                    await syncToCloud('shopping_categories', '購物分類', shoppingCategories); 
-                }); 
-            } 
+            const original = editingOriginal;
+            if (editingShopCatIndex < 0 || !original) return;
+            window.showConfirmModal("確定要刪除這個分類嗎？\n(分類下的物品將會變為未分類)", async () => { 
+                const result = await saveShared('shopping_categories', (list) => { list.splice(findShared(list, original, true), 1); });
+                if (result === 'failed') return;
+                closeShopCatEditModal(); 
+                explainDelete(result);
+            }); 
         };
 
-        async function syncToCloud(collectionName, toastName, dataObj) {
-            if (db && auth?.currentUser) {
-                // 還沒讀到雲端資料前不可寫入，否則會用本機舊資料蓋掉雲端
-                const ready = { checklist: isChecklistReady, shopping: isShoppingReady, shopping_categories: isShopCatReady, expenses: isExpenseReady };
-                if (!ready[collectionName]) { showToast('還沒連上雲端，這次修改尚未儲存，請稍後再改一次'); return; }
-                
-                const syncIcon = document.getElementById('sync-icon'); 
-                if (syncIcon) syncIcon.className = 'fa-solid fa-cloud-arrow-up text-sky-500 text-xs ml-1 animate-pulse';
-                try { 
-                    const ref = doc(db, FIRESTORE_TRIP_DOC, 'data', collectionName, 'shared');
-                    await setDoc(ref, { data: dataObj }); 
-                    showToast(`已儲存`); 
-                    if (syncIcon) syncIcon.className = 'fa-solid fa-cloud text-sky-500 text-xs ml-1'; 
-                } catch (e) { 
-                    console.error("雲端同步失敗", e); 
-                    showToast(e.code === 'permission-denied' ? "雲端拒絕寫入，尚未儲存" : "網路錯誤，尚未存到雲端"); 
-                    if (syncIcon) syncIcon.className = 'fa-solid fa-cloud-arrow-down text-rose-500 text-xs ml-1'; 
-                }
-            } else { 
-                showToast(`已儲存 (本機預覽)`); 
+        // === 清單／購物／分類／花費存檔：同樣只把這次的修改套到雲端最新版 ===
+        const SHARED = {
+            checklist: {
+                key: 'jp1216Checklist_v2', ready: () => isChecklistReady, get: () => checklistData, set: (d) => { checklistData = d; }, fallback: () => defaultChecklistData,
+                render: () => { if (activeTab === 'checklist') renderChecklist(document.getElementById('app-content')); }
+            },
+            shopping: {
+                key: 'jp1216ShoppingList', ready: () => isShoppingReady, get: () => shoppingList, set: (d) => { shoppingList = d; }, fallback: () => [],
+                render: () => { if (activeTab === 'memo') renderMemo(document.getElementById('app-content')); }
+            },
+            shopping_categories: {
+                key: 'jp1216ShoppingCategories', ready: () => isShopCatReady, get: () => shoppingCategories, set: (d) => { shoppingCategories = d; }, fallback: () => defaultShoppingCategories,
+                render: () => { renderShopCatList(); if (activeTab === 'memo') renderMemo(document.getElementById('app-content')); }
+            },
+            expenses: {
+                key: 'jp1216Expenses', ready: () => isExpenseReady, get: () => expenses, set: (d) => { expenses = d; }, fallback: () => [],
+                render: () => { if (activeTab === 'expense') renderExpense(document.getElementById('app-content')); }
             }
+        };
+
+        // queue=true：連續操作（例如快速勾選）排隊依序存；否則儲存中再按會被擋下，避免重複新增
+        function saveShared(name, mutate, queue = false) {
+            if (sharedPending > 0 && !queue) { showToast('儲存中，請稍候'); return Promise.resolve('failed'); }
+            sharedPending++;
+            const run = sharedChain.then(() => runSharedSave(name, mutate)).finally(() => { sharedPending--; });
+            sharedChain = run.catch(() => {});
+            return run;
+        }
+
+        async function runSharedSave(name, mutate) {
+            const c = SHARED[name];
+            const applyLocally = (data) => { c.set(data); localStorage.setItem(c.key, JSON.stringify(data)); c.render(); };
+            if (!db || !auth?.currentUser) {
+                const data = cloneData(c.get());
+                try { mutate(data); } catch (e) { if (e instanceof ItinConflict) return e.kind; throw e; }
+                applyLocally(data);
+                showToast('已儲存 (本機預覽)');
+                return 'ok';
+            }
+            if (!c.ready() || navigator.onLine === false) {
+                showToast('還沒連上雲端，尚未儲存，請稍後再按一次');
+                return 'failed';
+            }
+            const syncIcon = document.getElementById('sync-icon');
+            const setIcon = (cls) => { if (syncIcon) syncIcon.className = `fa-solid ${cls} text-xs ml-1`; };
+            setIcon('fa-cloud-arrow-up text-sky-500 animate-pulse');
+            const snapBefore = sharedSnapCount;
+            try {
+                const ref = doc(db, FIRESTORE_TRIP_DOC, 'data', name, 'shared');
+                const saved = await runTransaction(db, async (tx) => {
+                    const snap = await tx.get(ref);
+                    const data = cloneData((snap.exists() && snap.data().data) || c.fallback());
+                    mutate(data);
+                    tx.set(ref, { data });
+                    return data;
+                });
+                if (sharedSnapCount === snapBefore) applyLocally(saved);
+                setIcon('fa-cloud text-sky-500');
+                showToast('已儲存');
+                return 'ok';
+            } catch (e) {
+                if (e instanceof ItinConflict) { setIcon('fa-cloud text-sky-500'); return e.kind; }
+                console.error('雲端儲存失敗', name, e);
+                setIcon('fa-cloud-arrow-down text-rose-500');
+                showToast(e.code === 'permission-denied' ? '雲端拒絕寫入，尚未儲存' : '網路不穩，尚未儲存，請再按一次');
+                return 'failed';
+            }
+        }
+
+        // 在雲端最新清單裡找打開視窗時的那一筆；check=true 時內容若被別人改過就中止
+        function findShared(list, original, check) {
+            const i = list.findIndex(x => original.id != null ? x.id === original.id : sameContent(x, original));
+            if (i < 0) throw new ItinConflict('gone');
+            // 勾選狀態不算內容修改
+            if (check && !sameContent({ ...list[i], checked: false }, { ...original, checked: false })) throw new ItinConflict('changed');
+            return i;
+        }
+        // 編輯既有項目；force 時以自己的版本為準，已被刪除就加回去
+        function editShared(list, original, fields, force) {
+            let i = -1;
+            try { i = findShared(list, original, !force); } catch (e) { if (!force) throw e; }
+            if (i >= 0) Object.assign(list[i], fields); else list.push({ ...original, ...fields });
+        }
+        function askOverwrite(result, retry) {
+            if (result === 'changed') window.showConfirmModal('這一筆剛被別人改過。\n要用你的版本蓋過去嗎？', retry);
+            else if (result === 'gone') window.showConfirmModal('這一筆剛被別人刪除。\n要把你的版本加回去嗎？', retry);
+        }
+        function explainDelete(result) {
+            if (result === 'gone') showToast('這一筆已經被刪除了');
+            else if (result === 'changed') showToast('這一筆剛被別人改過，沒有刪除。請看過最新內容再決定');
         }
 
         // === Modal 與全域確認事件綁定 ===
@@ -2961,24 +3021,19 @@
             if (!amount || amount <= 0) { showToast('請輸入正確金額'); return; }
             const parts = Array.from(document.querySelectorAll('.exp-part:checked')).map(c => c.value);
             if (!parts.length) { showToast('請至少選一位分攤者'); return; }
-            expenses.push({
+            const item = {
                 id: Date.now(),
                 desc, amount,
                 currency: window.newExpenseCurrency || 'JPY',
                 payer, participants: parts,
                 ts: Date.now()
-            });
-            localStorage.setItem('jp1216Expenses', JSON.stringify(expenses));
-            if (activeTab === 'expense') renderExpense(document.getElementById('app-content'));
-            await syncToCloud('expenses', '花費', expenses);
+            };
+            await saveShared('expenses', (list) => { list.push(item); });
         };
 
         window.deleteExpense = function(id) {
             window.showConfirmModal('確定要刪除這筆花費嗎？', async () => {
-                expenses = expenses.filter(e => e.id !== id);
-                localStorage.setItem('jp1216Expenses', JSON.stringify(expenses));
-                if (activeTab === 'expense') renderExpense(document.getElementById('app-content'));
-                await syncToCloud('expenses', '花費', expenses);
+                explainDelete(await saveShared('expenses', (list) => { list.splice(findShared(list, { id }, false), 1); }));
             });
         };
 
